@@ -1,0 +1,11 @@
+Tool: built-in image_gen; transparent background true.
+Final saved source: source-assets\heart-reference-stylized.png
+Game PNG: dist\assets\heart-reference-ready.png
+Embedded matching palette: dist/heart-balloon.js
+
+Final prompt:
+Use case: background-extraction and style-transfer. Edit target: the attached pixel-art image of three balloons and a hand. Extract ONLY the front RED HEART-SHAPED BALLOON as a single isolated game sprite on a genuinely transparent background. Preserve the reference red heart's exact round plump shape, its broad rounded lobes, shallow curved notch, tilted orientation (right lobe higher), short rounded pointed bottom, dark stepped pixel outline and light pink/white pixel highlights. Keep the red heart silhouette and proportions as close to the supplied image as possible; do not invent a generic symmetrical heart, do not elongate its point, do not make it into a triangle. Remove the green and blue balloons, hand and all long strings/background; retain only a tiny tied knot at the bottom of the red heart. Clean coherent pixel-art sprite suitable for a tranquil warm sunset pixel game, warm coral-red body with 3-4 shading tones and crisp large square pixel steps, no gradients or blurry antialiasing. Center the single heart balloon with transparent padding, no other objects, no text or lettering.
+
+Technical packing: transparent bounds, nearest-neighbor resize, 32x36 native frame, 24-color palette. No shape redrawing after imagegen; exact packed PNG/RGBA render agreement checked.
+
+Latest in-game lighting: the reference-derived source PNG and embedded base pixels remain unchanged. Cached rendering applies common dusk desaturation/brightness and highlight cap210 to all balloons; alpha/silhouette is unchanged.

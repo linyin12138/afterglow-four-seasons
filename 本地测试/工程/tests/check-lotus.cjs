@@ -1,0 +1,18 @@
+const assert=require('node:assert/strict'),{SeasonGrowth}=require('../dist/season-growth.js');
+const growth=new SeasonGrowth(123),leaf=growth.pads.find(p=>p.flower);
+assert(growth.pads.length>=12&&growth.pads.length<=16,'only one sparse patch of 12 to 16 leaves');
+assert.equal(growth.pads.filter(p=>p.flower).length,3,'three gradually opening flowers, not a lake of blossoms');
+assert(Math.max(...growth.pads.map(p=>p.x))-Math.min(...growth.pads.map(p=>p.x))<=90,'all leaves stay in one local patch');
+assert(Math.max(...growth.pads.map(p=>p.y))-Math.min(...growth.pads.map(p=>p.y))<=30,'all leaves stay in one local patch');
+assert(growth.pads.every(p=>p.x>=485&&p.x<=735),'single-view patch must remain visible in the initial phone camera');
+const other=new SeasonGrowth(124);assert.notEqual(growth.patch.x,other.patch.x,'patch position is random but seeded');
+const leaves=growth.events[1].filter(e=>e.p===leaf&&e.kind==='pad'),flowers=growth.events[1].filter(e=>e.p===leaf&&e.kind==='lotus');
+assert(leaves.length>=12,'leaves must gradually unfurl in at least 12 stages');
+assert(flowers.length>=8,'lotus needs a bud-to-open sequence, not three abrupt frames');
+assert(leaves.at(-1).at-leaves[0].at>=10,'a leaf must take at least ten seconds to unfold');
+assert(flowers[0].at>leaves.at(-1).at,'budding starts after its own leaf matures');
+assert(flowers.at(-1).at-flowers[0].at>=8,'blossoming must take at least eight seconds');
+const seen=[];for(let t=0;t<110;t+=.1)growth.step(.1,[0,1,0,0],0,0,e=>{if(e.p===leaf)seen.push([e.kind,e.stage]);});
+assert.equal(leaf.stage,16);assert.equal(leaf.flowerStage,12);assert.equal(growth.stats.leaves,growth.pads.length);assert.equal(growth.stats.lotus,3);
+assert(seen.some(([kind,stage])=>kind==='lotus'&&stage===1));
+console.log('Passed: slow unfurling leaves, mature-leaf-first buds, twelve-stage lotus opening.');

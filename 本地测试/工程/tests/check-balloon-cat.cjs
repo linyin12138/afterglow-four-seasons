@@ -1,0 +1,3 @@
+const assert=require('node:assert/strict'),CatLife=require('../dist/cat-life.js');
+const cat=new CatLife(()=>.5),context={benchOccupied:false,outerPerch:true,snow:0,rain:0,playerX:-20,playerMoving:false};cat.start('jump-up',context);assert(cat.toX>=40&&cat.toX<=43,'mystery companion keeps cat at the free right bench edge');for(let i=0;i<90;i++)cat.step(1/60,context);assert.equal(cat.surface,'bench');assert(cat.x>=40);cat.start('walk',context);assert(cat.toX>=40&&cat.toX<=43,'outer perch walks cannot intrude on couple seats');
+console.log('Passed: cat can safely land and walk at the outer right perch beside the couple.');

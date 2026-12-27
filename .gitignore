@@ -1,0 +1,9 @@
+node_modules/
+verification/
+public-site/
+*.log
+*.tmp
+.env*
+.openai/
+~$*
+.DS_Store

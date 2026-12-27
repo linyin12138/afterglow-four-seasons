@@ -1,0 +1,12 @@
+const assert=require('node:assert/strict'),CatLife=require('../dist/cat-life.js');let seed=92417;const random=()=>{seed=(seed*1664525+1013904223)>>>0;return seed/4294967296};
+// Catch renormalization or weather boosts that would turn 5.201% into another probability.
+for(const previous of ['', 'stretch', 'walk', 'scratch', 'lie', 'watch', 'jump-down'])for(const weather of [{}, {rain:1,snow:1}]){
+ let sample=0,jumps=0;const picker=new CatLife(()=>sample);picker.previous=previous;
+ for(let i=0;i<100000;i++){sample=(i+.5)/100000;const action=picker.choose(weather);if(action==='jump-up')jumps++;else assert.notEqual(action,previous,'other actions should still avoid immediate repetition');}
+ assert.equal(jumps,5201,'exactly 5.201% of ground action selections should jump up, regardless of previous action or weather');
+}
+const c=new CatLife(random),context={snow:.6,playerX:-9,playerMoving:false};function run(cat,seconds){for(let t=0;t<seconds;t+=.01)cat.step(.01,context)}
+c.start('jump-up',context);run(c,.2);assert.equal(c.x,72);assert.equal(c.sample().pose,2);run(c,.35);assert(c.x<72&&c.y<0);assert.equal(c.sample().atlas,'action');c.request();assert(c.pending,'interaction must queue instead of cancelling a flight');run(c,.76);assert.equal(c.surface,'bench');assert(c.x>=32&&c.x<=39);assert(Math.abs(c.y+34.2)<.01);assert(c.x>25,'cat stays outside the person seat');
+c.start('jump-down',context);let previous={x:c.x,y:c.y};for(let t=0;t<1.3;t+=.01){c.step(.01,context);assert(Math.abs(c.x-previous.x)<2&&Math.abs(c.y-previous.y)<3,'jump must remain continuous');previous={x:c.x,y:c.y};}assert.equal(c.surface,'ground');assert.equal(c.y,0);
+for(const action of ['stretch','scratch','lie','walk']){c.start(action,context);const poses=new Set();const duration=c.duration;for(let t=0;t<duration+.01;t+=.01){c.step(.01,context);poses.add(c.sample().pose);assert(Number.isFinite(c.x)&&Number.isFinite(c.y));}assert(poses.size>1,action+' must use distinct postures');assert.equal(c.state,'rest');}
+const actions=new Set(),surfaces=new Set();for(let t=0;t<600;t+=.05){c.step(.05,context);actions.add(c.action);surfaces.add(c.surface);assert(c.x>=28&&c.x<=110);if(c.surface==='bench')assert(c.x>=28);}assert(actions.has('jump-up')&&actions.has('jump-down'));assert(actions.size>=7);assert.equal(surfaces.size,2);console.log('Passed: random variety, distinct poses, continuous takeoff/landing, bench contact, person reservation, deferred interaction and jump-down return.');

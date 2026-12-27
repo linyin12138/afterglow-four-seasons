@@ -1,0 +1,6 @@
+const assert=require('node:assert/strict'),{LyricCompanion,CompanionState}=require('../dist/companion.js'),{PixelRest}=require('../dist/pixel-rig.js'),{SeasonPanorama}=require('../dist/season-panorama.js');
+const state=new CompanionState();assert(!state.visible);assert.equal(state.toggle(),true);assert.equal(state.toggle(),false);
+const lyrics=new LyricCompanion(()=>0);lyrics.setEnabled(true);lyrics.step(1);assert.equal(lyrics.text,LyricCompanion.lines[0]);for(let i=0;i<40;i++)lyrics.step(.5);assert.notEqual(lyrics.text,LyricCompanion.lines[0],'consecutive selections must vary');lyrics.setEnabled(false);assert.equal(lyrics.text,'');for(let i=0;i<500;i++)lyrics.step(.5);assert.equal(lyrics.text,'');
+for(let i=0;i<1000;i++){let j=0;const rest=new PixelRest(()=>[0,(i+.5)/1000,.5,.1][j++]??.5);rest.wait=0;rest.step(.01,true);assert.notEqual(rest.action,'stretch');}
+for(const [edge,half,left] of [[.25,.0181125*1.05,0],[.5,.018073125*1.10,1],[.75,.0217546875*1.12,2]]){assert.equal(SeasonPanorama.weights(edge-half-.00001)[left],1);assert(SeasonPanorama.weights(edge-half+.0001)[left+1]>0,'the expanded band must blend before the previous boundary');}
+console.log('Passed: removed stretching, expanded three seams, independent companion toggle, randomized supplied lyric fragments and immediate disable.');

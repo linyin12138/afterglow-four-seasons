@@ -1,0 +1,25 @@
+{
+  "name": "afterglow-four-seasons",
+  "version": "1.0.0",
+  "private": true,
+  "description": "2D 像素日落、人物长凳与四季同屏生长",
+  "engines": {
+    "node": ">=18"
+  },
+  "scripts": {
+    "start": "node scripts/serve.mjs",
+    "test": "node scripts/check.mjs",
+    "build": "node scripts/build-offline.mjs",
+    "test:journeys": "node scripts/control-properties.cjs && node scripts/adversarial-users.cjs",
+    "test:proof": "node scripts/prove-holistic.cjs",
+    "bake": "node scripts/bake-scene.cjs",
+    "test:audit": "node scripts/audit-holistic.cjs"
+  },
+  "devDependencies": {
+    "terser": "5.44.1",
+    "pngjs": "7.0.0",
+    "z3-solver": "4.15.4",
+    "sharp": "0.35.5",
+    "playwright": "1.62.1"
+  }
+}

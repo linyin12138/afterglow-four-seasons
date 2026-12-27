@@ -1,0 +1,14 @@
+const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
+const file=path.join(__dirname,'../dist/local-debug.js');assert(fs.existsSync(file),'local controller is present only in the separate local version');
+const Controller=require(file),BenchWalk=require('../dist/interaction.js'),Fish=require('../dist/fish-life.js'),Cat=require('../dist/cat-life.js'),{PixelRest}=require('../dist/pixel-rig.js'),{CoupleMoment,LyricCompanion}=require('../dist/companion.js');
+const model={walk:new BenchWalk(),fish:new Fish(()=>0),cat:new Cat(()=>0),rest:new PixelRest(()=>0),couple:new CoupleMoment(()=>0),lyrics:new LyricCompanion(()=>0)};
+const env=()=>({present:true,seated:false,bench:678,sunX:610,outerPerch:true,benchOccupied:false,left:200,width:600,iceAt:()=>0});const c=new Controller(model,env);
+assert.equal(c.autoRest,true,'match the initially checked control');
+c.autoRest=false;
+model.lyrics.setEnabled(true);
+for(let i=0;i<7200;i++){c.prepare();c.stepFish(.5,env());model.cat.step(.5,env());model.rest.step(.5,c.restEligible(true));model.couple.step(.5,env());c.stepLyrics(.5);}assert.equal(model.fish.events,0);assert.equal(model.cat.surface,'ground');assert.equal(model.cat.action,'groom');assert.equal(model.rest.action,null);assert.equal(model.couple.spawnEvents,1);assert.equal(model.lyrics.text,'');
+c.fish({height:22,direction:-1,position:.5});assert.equal(model.fish.active.height,22);assert.equal(model.fish.active.dx,-18);assert.equal(model.fish.active.x,500);for(let i=0;i<6;i++)c.stepFish(.5,env());assert.equal(model.fish.active,null);
+const random=model.rest.random;c.crouch(12,'累了');assert.equal(model.rest.action,'crouch');assert.equal(model.rest.hold,12);assert.equal(model.rest.text,'累了');assert.equal(model.rest.random,random,'forcing a manual event must restore original RNG');c.wake();assert(model.rest.recovering);
+c.clearBalloons();c.balloons();assert.equal(model.couple.tethered.length,8);assert.equal(model.couple.tethered.filter(b=>b.heart).length,1);c.release('heart');assert(model.couple.flying[0].heart);assert.equal(model.couple.tethered.length,7);c.scatter();assert.equal(model.couple.flying.length,8);assert.equal(model.couple.tethered.length,0);c.clearBalloons();assert.equal(model.couple.flying.length,0);
+c.catAction('jump-up');assert.equal(model.cat.action,'jump-up');assert.throws(()=>c.catAction('groom'),/落稳/,'changing cat action in mid-air must not teleport it');c.nextLyric('jj');assert(model.lyrics.text.includes('那些你很冒险的梦'));assert(model.lyrics.enabled);
+console.log('Passed: one appearance balloon event and no repeated event for one simulated hour; manual fish/rest/cat/balloons/lyrics work and restore RNG.');

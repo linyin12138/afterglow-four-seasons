@@ -1,0 +1,9 @@
+{
+  "edition": "local-manual-debug",
+  "publish_allowed": false,
+  "deepseek_sync_allowed": false,
+  "release_requires_user_confirmation": true,
+  "production_baseline": "deed v12 / afterglow-release-20261210",
+  "note": "只用于本地检查。正式版保留概率事件并移除本地控制。",
+  "local_build": "2026-12-27 · 连续动作复核与逗猫节奏 · 仅限本地"
+}

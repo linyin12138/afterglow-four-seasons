@@ -1,0 +1,41 @@
+'use strict';
+const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict');
+const {pathToFileURL}=require('node:url');
+const {chromium}=require(process.env.PLAYWRIGHT_PACKAGE||'playwright');
+const root=path.resolve(__dirname,'..'),folder=process.env.LOCAL_PREVIEW_ROOT||path.resolve(root,'..');
+const entry=path.join(folder,'点我打开-余晖本地后台测试版.html');
+const local=fs.readFileSync(entry,'utf8');
+assert.doesNotMatch(local,/<link\b[^>]+rel=["']preload["']/,'no online preload requests in a standalone preview');
+assert.equal(local,fs.readFileSync(path.join(root,'余晖-离线预览.html'),'utf8'));
+for(const exe of ['余晖-无边框本地版.exe','一键桌面模式.exe','一键悬浮窗.exe'])assert(fs.statSync(path.join(folder,exe)).size>20000);
+const out=path.join(root,'verification','local-20261218','package');fs.mkdirSync(out,{recursive:true});
+(async()=>{
+ const browser=await chromium.launch({headless:true,executablePath:process.env.BROWSER_EXECUTABLE});
+ try{
+ const p=await browser.newPage({viewport:{width:1440,height:810},acceptDownloads:true}),url=pathToFileURL(entry).href,report={errors:[],externalRequests:[]};
+ p.on('pageerror',e=>report.errors.push(e.message));p.on('request',r=>{if(!r.url().startsWith('blob:')&&!r.url().startsWith('data:')&&r.url()!==url)report.externalRequests.push(r.url().slice(0,180))});
+ p.setDefaultTimeout(9000);await p.context().setOffline(true);
+ await p.goto(url);await p.waitForSelector('body[data-scene-state="ready"][data-quality="detail"]');
+ await p.waitForTimeout(1200);
+ report.season=await p.getAttribute('body','data-season');
+ report.toolbar=await p.locator('.tools button:visible').evaluateAll(buttons=>buttons.map(b=>b.id));
+ assert.deepEqual(report.toolbar,['detail','hide','four-view','more-tools']);
+ await p.click('#more-tools');await p.waitForTimeout(350);await p.screenshot({path:path.join(out,'menu.png')});
+ const download=p.waitForEvent('download');await p.click('#photo');const picture=await download;
+ const data=fs.readFileSync(await picture.path());report.savedPicture=[data.readUInt32BE(16),data.readUInt32BE(20)];assert.deepEqual(report.savedPicture,[1920,1080]);
+ await p.click('#detail');await p.click('#song-toggle');await p.waitForFunction(()=>document.querySelector('audio').currentTime>.7);
+ report.music=await p.locator('audio').evaluate(a=>({duration:a.duration,loop:a.loop,time:a.currentTime}));
+ await p.click('#song-toggle');report.stopResets=await p.locator('audio').evaluate(a=>a.paused&&a.currentTime===0);
+ assert(report.music.loop&&report.music.duration>220&&report.stopResets);
+ await p.click('#close');await p.click('#more-tools');await p.click('#local-debug-launch');await p.waitForSelector('#local-debug-panel');await p.waitForTimeout(350);
+ await p.screenshot({path:path.join(out,'debug.png')});await p.click('[data-debug="couple"]');await p.click('#local-debug-close');
+ await p.waitForFunction(()=>document.body.dataset.action==='seated'&&Number(document.body.dataset.headLean)>.95);
+ assert.equal(await p.getAttribute('body','data-couple-embrace'),'0.000');
+ await p.click('#four-view');await p.waitForFunction(()=>document.body.dataset.seasonReveal==='1.000');
+ await p.click('#hide');await p.mouse.move(1,1);await p.waitForTimeout(900);await p.screenshot({path:path.join(out,'panorama.png')});
+ await p.click('#wake');await p.click('#four-view');
+ await p.reload();await p.waitForSelector('body[data-scene-state="ready"]');assert.equal(await p.getAttribute('body','data-season'),report.season);
+ assert.deepEqual(report.externalRequests,[]);assert.deepEqual(report.errors,[]);
+ report.passed=true;console.log(report);fs.writeFileSync(path.join(out,'standalone.json'),JSON.stringify(report,null,2));
+ }finally{await browser.close();}
+})().catch(e=>{console.error(e);process.exitCode=1;});

@@ -1,0 +1,29 @@
+使用内置 image_gen 技能和图像生成工具制作项目素材。
+
+场景提示词：2D pixel-art game environment. Fine square pixels, majestic layered coral-peach sunset clouds, lilac shadows, quiet lake reflections, sparse electricity pylons based on reference photo. Sky upper 58%, one far-shore lattice pylon at x72%, one smaller pylon x12%, sun x62% y48%, detailed water reflections, horizontal walkable near-bank path at bottom, dark fine foreground grass. Realistic spatial hierarchy, no people, no text, no UI, no 3D. Style references: extracted video sunset frame and supplied sunset pylon photo.
+
+人物提示词：2D pixel-art 4-column 2-row transparent sprite sheet, eight full-body sprites, identical scale and aligned foot baselines. Natural adult proportions, preserve reference face and clothing: oval face, dark eyes, center-part long straight dark brown hair, unzipped blush pink oversized hoodie with hood/zipper/pockets, off-white knit printed top, ivory wide-leg trousers, gray-beige animal slippers. Six consecutive right-facing walk poses, one front idle and one back idle. Hand-drawn cinematic adventure pixel art, no chibi, no 3D, no labels or shadow. Character reference: supplied multi-view photo.
+
+网页用 Canvas 2D 将人物图集裁为统一像素网格，清理透明边缘并按六帧播放。背景统一以 960×540 像素网格绘制，放大采用最近邻采样。
+
+
+河岸座椅更新（内置 image_gen）：
+新人物动作图为4×4透明图集，按参考照片保留长直发、粉色连帽外套、白色印花内搭、米色宽裤和动物拖鞋，细化脸部和衣物褶皱。自然成人比例，不做大头或3D。第一行4个行走姿态；第二、三行8个逐步坐下姿态：站直、前倾、屈膝、重心后移、下蹲、接近座面、落座；第四行为最终坐姿、正面站立、背面站立、侧面站立。要求所有姿态同一解剖比例、脚底基线一致、坐下时头部自然下降，不绘制座椅、不拉伸坐姿。输出图集由Canvas按固定身体尺度取帧。木椅独立用场景像素绘制，保持座面与人物髋部、脚底接触。
+
+
+长凳与小猫更新（内置 image_gen）：
+背向人物：以原人物照片和现有像素角色图为参考，保留长直发、粉色连帽外套、米色长裤和动物拖鞋。4列3行12帧透明图集，全部后视/微左后视面向落日，固定人物尺度和脚底基线，连续站立、前倾、屈膝、落座与坐姿细微变化，不绘制座椅。
+小猫：4列2行8帧透明图集，同一只橘白虎斑猫，身体始终背向镜头朝左前方落日，依次静坐、低头、舔肩、深舔、抬爪舔毛、舔爪、抬头和再次望向远处，尾巴自然盘绕，细密像素，暖珊瑚轮廓光与紫灰阴影，无场景、无标签。网页以自然停顿和反复舔毛片段循环播放，统一缩放与地面接触。
+公园长凳采用Canvas逐像素绘制，从后方可见靠背、木板、铆钉和铁质支架，与背向坐姿分层遮挡。
+
+
+小猫随机动作图集（内置 image_gen，使用现有小猫作为身份与画风参考）：
+Create a detailed 2D PIXEL ART animation sprite sheet of this EXACT ginger-and-cream striped cat. Preserve warm orange tabby stripes, white chest/paws, fluffy ringed tail, realistic small domestic-cat anatomy and fine pixel-art style. Alpha-transparent background, 4 equal columns by4 equal rows =16 fullbody poses, generous transparent gutters, no scenery/bench/grid/labels/glow or colored fringe. SAME anatomical scale in all16 poses: do not enlarge crouching or lying poses. Paws at92% cell baseline for grounded poses. Body in jump drawn as a proper changing articulated feline silhouette, not a stretched static image.
+Row1: (1) standing side view facing LEFT neutral with four feet down; (2) lowered crouch, hips compressed ready to jump LEFT; (3) powerful hind-leg push-off, forelegs lifted and stretched LEFT; (4) airborne leftward leap, body elongated horizontally, hind legs trailing, tail balancing.
+Row2: (1) airborne approach landing LEFT, front paws reaching downward, body starts gathering; (2) landing compression, all legs flexed crouched, facing LEFT; (3) standing after landing side LEFT; (4) sitting calmly seen from rear-left three-quarter, facing away to upper-left sunset, matching reference back-view idle.
+Row3: four distinct successive natural left-facing walking poses, opposing paws stepping, tail softly lifted, contact/down/passing/up. Entire body same size as row1 standing.
+Row4: (1) stretching low with front paws far forward LEFT and back arched; (2) finishing stretch, lifting chest, tail upright; (3) curled lying down facing away upper-left, ears visible, tail curled around body; (4) rear-left sitting with hind paw lifted scratching behind ear, head tilted slightly LEFT, body facing away.
+16 clean, distinct full-cat sprite drawings. Warm muted sunset rim light, lilac-brown shadows. Keep crisp square pixels, no 3D/photo rendering, no oversized cute head. New poses must match reference coat and anatomy. No clipping of tail, paws or ears. At rest look toward upper-left sunset, not toward camera. Exclude all vivid red/yellow/green matte halo artifacts.
+
+神秘伙伴：内置imagegen生成，源图source-assets/mystery-atlas.png，最终提示词source-assets/mystery-prompt.txt，运行图dist/assets/mystery-shadow-ready.png与mystery-rear-ready.png。
+音轨：用户提供的普通M4A原样复制到dist/assets/scene-song.m4a。

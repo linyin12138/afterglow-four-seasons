@@ -1,0 +1,141 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="color-scheme" content="dark">
+<title>余晖 · 步态逐帧对照</title>
+<style>
+*{box-sizing:border-box}body{margin:0;min-height:100dvh;color:#f1e5df;background:radial-gradient(ellipse at 50% 0,#403037,transparent 75%),#18171e;font:15px/1.55 "Microsoft YaHei UI","PingFang SC",system-ui,sans-serif}
+main{width:min(880px,94vw);margin:auto;padding:clamp(12px,3.6vh,42px) 0 max(12px,env(safe-area-inset-bottom))}
+header,.bar,.deck,footer,.line,.buttons{display:flex;align-items:center;gap:8px}
+header,.bar,footer{justify-content:space-between}.bar,.buttons{flex-wrap:wrap}
+h1{font:500 clamp(22px,3vw,30px)/1.4 "Songti SC","SimSun",serif;letter-spacing:.08em;margin:0}header{margin-bottom:16px}
+a{font-size:13px;color:#e8c4aa;text-decoration:none;padding:.4em 0}a:hover{text-decoration:underline}
+button,select{font:inherit;font-size:14px;min-height:39px;border:1px solid #a18c8b4d;color:inherit;background:#322a32;padding:6px 15px;border-radius:8px;cursor:pointer;touch-action:manipulation}
+button:hover,select:hover{background:#473740}button[aria-pressed="true"],#toggle{color:#30232c;background:#f2cba9;border-color:transparent}
+:focus-visible{outline:2px solid #ffdea3;outline-offset:3px}
+.deck{margin:14px 0;gap:12px}
+figure{position:relative;flex:1;margin:0;border-radius:13px;background:#71575e;overflow:hidden}
+canvas{display:block;width:100%;height:clamp(335px,58vh,630px);image-rendering:pixelated}
+figcaption{position:absolute;left:14px;top:10px;letter-spacing:.12em;font-size:13px;color:#fff6f0;z-index:1}
+figcaption:before{content:"";display:inline-block;width:6px;height:6px;border-radius:50%;background:#c9b6b5;margin:0 8px 2px 0}
+figure+figure figcaption:before{background:#ffcb89}
+.line{gap:16px;min-height:44px}input{width:100%;min-width:50px;accent-color:#efb888;height:36px;cursor:pointer;margin:0}
+output{white-space:nowrap;color:#f2cba9;min-width:7.8ch;text-align:right;font:500 15px/1.3 Consolas,monospace}
+footer{color:#c7babc;flex-wrap:wrap;font-size:13px;gap:8px}
+#toggle{min-width:76px}#stepBack,#stepNext{font:18px/1.3 system-ui}#status{color:#f3dbcd}
+@media(max-width:620px){
+ .deck{gap:6px;margin:10px 0}canvas{height:min(99vw,52dvh)}figcaption{font-size:11px;top:5px;left:8px}
+ button,select{padding:5px 9px;font-size:13px}.bar,.buttons,footer{gap:5px}.line{gap:8px}
+ .note{display:none}footer{justify-content:center}header{margin-bottom:12px}.buttons[aria-label="放大区域"]{margin-left:auto}
+ #toggle{min-width:58px}output{font-size:13px}header a{font-size:12px}
+}
+@media(max-height:550px) and (orientation:landscape){main{padding:6px 0}header,footer .note{display:none}canvas{height:calc(100dvh - 152px);min-height:162px}.deck{margin:5px 0}button,select{min-height:33px;font-size:13px} }
+</style>
+<main>
+<header><h1>余晖 · 步态对照</h1><a href="面向夕阳-逐帧慢放.html">看湖边实景慢放 ↗</a></header>
+<div class="bar">
+<div class="buttons" role="group" aria-label="选择动作">
+<select id="action" aria-label="动作">
+<option value="turn">转身</option><option value="look">回望夕阳</option><option value="start">起步</option><option value="walk">漫步</option>
+</select>
+<button id="dir" aria-label="切换动作方向">向右 → 向左</button>
+</div>
+<div role="group" class="buttons" aria-label="放大区域">
+<button data-zone="all" aria-pressed="false">全身</button>
+<button data-zone="top" aria-pressed="true">肩袖</button>
+<button data-zone="feet" aria-pressed="false">脚步</button>
+</div>
+</div>
+<div class="deck">
+<figure><figcaption>调整前</figcaption><canvas id="previous" aria-label="调整前"></canvas></figure>
+<figure><figcaption>新版</figcaption><canvas id="current" aria-label="新版"></canvas></figure>
+</div>
+<div class="line"><input aria-label="逐帧拖动" type="range" id="frame" min="0" max="59" value="35"><output id="counter">36 / 60</output></div>
+<footer><div class="buttons">
+<button id="stepBack" aria-label="上一帧" title="上一帧">‹</button>
+<button id="toggle">播放</button>
+<button id="stepNext" aria-label="下一帧" title="下一帧">›</button>
+<select id="speed" aria-label="播放速度"><option value=".125">⅛ 倍速</option><option selected value=".25">¼ 倍速</option><option value=".5">½ 倍速</option><option value="1">原速</option></select>
+<button id="loop" aria-pressed="true">循环</button>
+</div><span class="note" id="status">← → 逐帧查看　空格播放或暂停</span></footer>
+</main>
+<script>
+const sheets=__COMPARISON_DATA__;
+const q=s=>document.querySelector(s),range=q('#frame'),dir=q('#dir'),action=q('#action');
+let reversed=false,playing=false,zone='top',raf=0,time=0,delta=0,turnId=0,pair=null;
+const label=()=>reversed?(action.value==='walk'?'walk-left':'left-'+action.value):action.value;
+function pause(){cancelAnimationFrame(raf);playing=false;q('#toggle').textContent='播放';time=0;delta=0;}
+function draw(){
+ if(!pair)return;
+ const value=Number(range.value),n=value%18;
+ q('#counter').value=(value+1)+' / '+(+range.max+1);
+ const [offset,height]=zone==='all'?[0,484]:zone==='top'?[86,244]:[268,216];
+ const crop=zone==='all'?228:212;
+ const sx=(n%6)*228+(228-crop)/2,sy=Math.floor(n/6)*484+offset;
+ for(const [j,c] of [q('#previous'),q('#current')].entries()){
+  const m=pair[j][Math.floor(value/18)];
+  const res=Math.min(devicePixelRatio||1,2.5);
+  const W=Math.round(c.clientWidth*res),H=Math.round(c.clientHeight*res);
+  if(c.width!==W)c.width=W;if(c.height!==H)c.height=H;
+  const g=c.getContext('2d',{alpha:false});g.imageSmoothingEnabled=false;
+  const pad=Math.round(28*res);
+  const k=Math.min(W/crop,(H-pad)/height);
+  const w=Math.floor(crop*k),h=Math.floor(height*k);
+  const x=Math.round((W-w)/2),y=pad+Math.floor((H-pad-h)/2);
+  g.fillStyle='#73575e';g.fillRect(0,0,W,H);
+  g.drawImage(m,sx,sy,crop,height,x,y,w,h);
+  if(zone!=='top'){
+   g.fillStyle='#59404c';g.fillRect(0,y+h-Math.round(k*12),W,H);
+  }
+ }
+}
+async function select(frame=0){
+ pause();const token=++turnId,name=label(),set=sheets[name];pair=null;
+ dir.textContent=action.value==='turn'?(reversed?'向左 → 向右':'向右 → 向左'):(reversed?'朝左':'朝右');
+ range.max=set.count-1;range.value=frame;
+ const images=await Promise.all(set.tiles.map(row=>Promise.all(row.map(async item=>{
+  const im=new Image;im.src='data:image/png;base64,'+item;await im.decode();return im;
+ }))));
+ if(token!==turnId)return;
+ pair=images;draw();document.body.dataset.ready=name;
+}
+function seek(step){pause();range.value=Math.min(+range.max,Math.max(0,+range.value+step));draw();}
+function run(now){
+ if(!playing)return;
+ if(time)delta+=Math.max(0,Math.min(100,now-time))*.06*Number(q('#speed').value);
+ time=now;
+ if(delta>=1){
+  let f=+range.value+Math.floor(delta);delta%=1;
+  if(f>+range.max){
+   if(q('#loop').ariaPressed==='true')f%=+range.max+1;
+   else{f=+range.max;pause();}
+  }
+  range.value=f;draw();
+ }
+ if(playing)raf=requestAnimationFrame(run);
+}
+function toggle(){
+ if(playing){pause();return;}
+ if(!pair)return;
+ if(+range.value===+range.max){range.value=0;draw();}
+ playing=true;q('#toggle').textContent='暂停';raf=requestAnimationFrame(run);
+}
+q('#toggle').onclick=toggle;
+q('#stepBack').onclick=()=>seek(-1);q('#stepNext').onclick=()=>seek(1);
+q('#loop').onclick=e=>{e.currentTarget.ariaPressed=String(e.currentTarget.ariaPressed!=='true');};
+range.oninput=()=>{pause();draw();};range.onpointerdown=pause;
+dir.onclick=()=>{reversed=!reversed;select(+range.value)};
+action.onchange=()=>select();
+for(const b of document.querySelectorAll('[data-zone]'))b.onclick=()=>{
+ zone=b.dataset.zone;for(const t of document.querySelectorAll('[data-zone]'))t.ariaPressed=String(t===b);draw();
+};
+addEventListener('resize',draw);document.addEventListener('visibilitychange',()=>{if(document.hidden)pause()});
+document.addEventListener('keydown',e=>{
+ if(e.target.localName==='select'||e.ctrlKey||e.metaKey||e.altKey)return;
+ if(['ArrowRight','ArrowLeft'].includes(e.key)){e.preventDefault();seek(e.key==='ArrowRight'?1:-1);}
+ if(e.code==='Space'&&e.target.localName!=='button'){e.preventDefault();if(!e.repeat)toggle();}
+});
+select(35);
+</script>
+</html>

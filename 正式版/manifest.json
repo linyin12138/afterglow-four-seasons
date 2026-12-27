@@ -1,0 +1,190 @@
+{
+  "size": 21424296,
+  "wallpaper": "ed1c10f007cc0a61d55c45e7aa120b8ea0400301866785b51a427eff6bd2cb9c",
+  "files": {
+    "ambient.js": {
+      "bytes": 772,
+      "sha256": "dbef9407a05e012cbf21fe19232dbcc52677f514e9211ac0ed56e5f394de45d1"
+    },
+    "app.js": {
+      "bytes": 259422,
+      "sha256": "f7ea36b7aec26d6bfab2f47a386878052322f3826addd91fe56484e10edc901e"
+    },
+    "assets/cat-actions-ready.png": {
+      "bytes": 126222,
+      "sha256": "319047178276c34affc7141d64d9c3710edc3adbf5efbcb774591d63b43eaf17"
+    },
+    "assets/cat-groom-ready.png": {
+      "bytes": 44495,
+      "sha256": "5f05c91207c291b12597a2c6d330ab7e3e6a9f6d0c36f465ddddd6d58fcbb0b0"
+    },
+    "assets/companion-front-ready.png": {
+      "bytes": 3326,
+      "sha256": "d3e8b8bc73fc45b32d2a6cd1ce037c3f0d9419988e6e47142afdf6af6143674c"
+    },
+    "assets/companion-ready.png": {
+      "bytes": 3460,
+      "sha256": "cebecbce084252c54a75549387701b7c62374c877af3ce816f2ebff81e4a0dd6"
+    },
+    "assets/dusk-detail-plane.webp": {
+      "bytes": 1026812,
+      "sha256": "fc52450198c1d99fb0aab44c8c19c76c15a34485f1aef4bd71b95173525a0f58"
+    },
+    "assets/dusk-ready.png": {
+      "bytes": 273504,
+      "sha256": "843ec62f309cb3faa0ca50e2ab3f2995ab4d7b7e0ede636533173df989469507"
+    },
+    "assets/gem-front-ready.png": {
+      "bytes": 4102,
+      "sha256": "d063233dfcf64e021dd165f4611e449552f200493da3148ad62522ff0b394165"
+    },
+    "assets/gem-rear-ready.png": {
+      "bytes": 4038,
+      "sha256": "2f421ef6d1ce1147d8c98db222f0fd499e434f844c02f27a52e0dfa0a0b312d1"
+    },
+    "assets/gem-seated-ready.png": {
+      "bytes": 3414,
+      "sha256": "e4468b4ddec1adbe4a1362ab66a58d2b0873a2a31a6d3ed19985e64abbd84071"
+    },
+    "assets/heart-reference-ready.png": {
+      "bytes": 557,
+      "sha256": "76c02d13c2661fe56345fe743cd288f56f3d7648753e1757654b43b5c5d4bf08"
+    },
+    "assets/jj-front-ready.png": {
+      "bytes": 3312,
+      "sha256": "bd984b21cf9dff71896689f9f1823222395ad16b431fbd6945ea28645beb5c9a"
+    },
+    "assets/jj-rear-ready.png": {
+      "bytes": 3358,
+      "sha256": "00f7a9d1510e230aefc0c03a67dc9218a29b66ee82ba4c271d31edff2e2fb9f8"
+    },
+    "assets/lap.webp": {
+      "bytes": 1610830,
+      "sha256": "5af8d5b6bb33b030ec1e3028c7146e9d67acc771918060a07e2542999e27e8e9"
+    },
+    "assets/mystery-rear-ready.png": {
+      "bytes": 3557,
+      "sha256": "56e0df07790bb84689ffc74e0a6f903be7f6c8c44c63f8320668503633353f70"
+    },
+    "assets/mystery-shadow-ready.png": {
+      "bytes": 2032,
+      "sha256": "a4690d9fab187a81dbd0d4add9c4f576f2926cc3d84e5f3e0bb3157ea6718151"
+    },
+    "assets/scene-song.m4a": {
+      "bytes": 2312573,
+      "sha256": "0f14040ede0d5b2c500b51e71d19bc0b8c24f2615e865ad32a202ef33048fdd9"
+    },
+    "assets/scene-spring.m4a": {
+      "bytes": 2814319,
+      "sha256": "0dd0fbf3c44c5c3a485b758c7f4a462ab118ce62c58bf1ca7f0861fda960967d"
+    },
+    "assets/scene-summer.m4a": {
+      "bytes": 2817518,
+      "sha256": "6f5591af41fdb725c231749bacb3e6b7ba69a803aa2f2ed69d8dbb41dc966b76"
+    },
+    "assets/scene-winter.m4a": {
+      "bytes": 2833900,
+      "sha256": "27ce00f41b831a249b1ff4de6afe6d707a43b9e2722bf9a6da78139245554509"
+    },
+    "assets/season-journey.mp3": {
+      "bytes": 3117189,
+      "sha256": "04e74192c9c41a9b94770470661e49721ccd8d5d3592146dba060916abf2fe47"
+    },
+    "assets/traveller-ready.png": {
+      "bytes": 107378,
+      "sha256": "de8e5895f9edf6538aa7181b878aed96faca23d632b84432bc8530a6a4000e64"
+    },
+    "boot-guard.js": {
+      "bytes": 1794,
+      "sha256": "d3ef084c266a3995d20b76ec68b8c3e27f08f0c93065934b55683a07dc28974f"
+    },
+    "butterflies.js": {
+      "bytes": 22164,
+      "sha256": "241ad74425b18eebe8062f74d0705a36da455ca87dfa834a8f16d30962d03847"
+    },
+    "cat-life.js": {
+      "bytes": 7439,
+      "sha256": "e0addb5ee877bb5e97bfc1ecf27a0c9c1be57e66d4aaca774375b2feb3f81387"
+    },
+    "companion.js": {
+      "bytes": 16896,
+      "sha256": "57a3d60f613e839e0b709dc3c82ea46db9bb8fc25db4a3a31ea342deaa38bb1d"
+    },
+    "downloads/wallpaper.bin": {
+      "bytes": 3630141,
+      "sha256": "6d13f4103b528e6ca9fce3de5c1c8e92310e66e4d27c3bcbd7cdf2fe707fd843"
+    },
+    "fish-life.js": {
+      "bytes": 3413,
+      "sha256": "7eff44ac2c1200fadd9d753822fc7ae3604e57de43bc614ba5bd6f02616323d8"
+    },
+    "floating-display.js": {
+      "bytes": 7887,
+      "sha256": "2a8f3fa57e1d6018e6ad8e7286f66ce6d2f3e782bf21879bf2c90d9d25ea099a"
+    },
+    "heart-balloon.js": {
+      "bytes": 1821,
+      "sha256": "aac283bf9de753ba9a77b48e48ecd9c85e53a00a4ceaec2f7ac622f3e63223df"
+    },
+    "idle-life.js": {
+      "bytes": 313,
+      "sha256": "62f9b8b33c3edffa74eb6ed42bf948dc80ead5ab40b72ec72138971286ff25ce"
+    },
+    "index.html": {
+      "bytes": 34551,
+      "sha256": "5bb96657f379de6671de0a3c7ba7820eaf7a11beb1505d5bc907e2e7afa6065e"
+    },
+    "interaction.js": {
+      "bytes": 29353,
+      "sha256": "96ba4cb0d7c42f317fd8af6fe3b3640a422c91d196ca8446e109a3bfce466dff"
+    },
+    "lake-surface.js": {
+      "bytes": 17257,
+      "sha256": "97f21560683932fbac837e25fcaa5748dd12b5026d72d49bc71969e99ec9c924"
+    },
+    "lap-duet.js": {
+      "bytes": 12951,
+      "sha256": "68b5c8f9b9085bfb2921113d7d4099d6cd3292db5e775e32d59ceac52025a5a8"
+    },
+    "pixel-rig.js": {
+      "bytes": 85329,
+      "sha256": "60633e37cd413ec84664a8050287d87b0c53da40c0bac54bccf0d03160b3b10c"
+    },
+    "pixel-seat.js": {
+      "bytes": 56847,
+      "sha256": "8193e5e7f6dfa0713b66326fd05bac66c56ddadc21cfa5ea265220cd28419d01"
+    },
+    "render-budget.js": {
+      "bytes": 1302,
+      "sha256": "bccadebb58b555783ddd601cc293a1c08bfab7dbe9b3af60683b042a48a5d358"
+    },
+    "scene-detail.js": {
+      "bytes": 2269,
+      "sha256": "21acb04a107e17c43dcc3680ec5be214b03989b57998e6956c7401176f90a4ec"
+    },
+    "scene-music.js": {
+      "bytes": 6035,
+      "sha256": "82c1a7257307c1473899b067066dad56d21d421e3ed5245ec000f2931decabf1"
+    },
+    "scene-tools.js": {
+      "bytes": 8453,
+      "sha256": "a26722ece034ee1010c8cb524ab86c67d0f99a4aea4942221a3f867df6ae0e02"
+    },
+    "season-cycle.js": {
+      "bytes": 5057,
+      "sha256": "1488acb2ce023a5eaa2441b60428fa88f3e49d2868947d08d730be4b43b83a01"
+    },
+    "season-growth.js": {
+      "bytes": 55771,
+      "sha256": "9d37da7b18fb8950284c4f7ccb6f5036904c7c92a8a530e164e4fcfa88010a9f"
+    },
+    "season-panorama.js": {
+      "bytes": 10551,
+      "sha256": "7fe9c4d3e9dd3dcbf314b390059e3a362c1100f15bd6d6e89395682437bcd650"
+    },
+    "seasons.js": {
+      "bytes": 30612,
+      "sha256": "f33e82598587293972bed837452334af4535886e32f455bf5abc8f910be34472"
+    }
+  }
+}

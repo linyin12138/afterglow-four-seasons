@@ -1,0 +1,9 @@
+const assert=require('node:assert/strict'),{SceneMusic}=require('../dist/scene-music.js');
+class FakeAudio extends EventTarget{constructor(){super();this.paused=true;this.currentTime=0;this.calls=0;this.pending=[];}play(){this.calls++;return new Promise((resolve,reject)=>this.pending.push({resolve:()=>{this.paused=false;this.dispatchEvent(new Event('play'));resolve();},reject}));}pause(){this.paused=true;this.dispatchEvent(new Event('pause'));}}
+(async()=>{const a=new FakeAudio(),errors=[],states=[],music=new SceneMusic(a,{src:'song.mp3',onState:s=>states.push(s),onError:e=>errors.push(e)});
+assert.equal(a.loop,true);assert.equal(a.preload,'none');assert.equal(a.calls,0,'no autoplay');const first=music.toggle();assert(music.requested);a.pending.shift().resolve();await first;assert(music.playing);a.currentTime=12;music.stop();assert(!music.playing);assert.equal(a.currentTime,0);
+const late=music.toggle();music.stop();a.pending.shift().resolve();await late;assert(a.paused,'late play after stop must pause again');assert(!music.playing);
+const old=music.toggle();music.stop();const current=music.toggle();a.pending.shift().reject(new Error('old abort'));await old;assert(music.requested,'old rejection must not cancel the current play');a.pending.shift().resolve();await current;assert(music.playing);
+music.stop();const failed=music.toggle();a.pending.shift().reject(new Error('unsupported'));await failed;assert(!music.requested);assert(!music.playing);assert.equal(errors.length,1);
+music.setSource('');await music.toggle();assert.equal(a.calls,5);assert.equal(errors.length,2);assert(states.length>0);console.log('Passed: gesture playback, native loop, reset on stop, rejected and stale play handling, no missing-source autoplay.');
+})().catch(e=>{console.error(e);process.exitCode=1});

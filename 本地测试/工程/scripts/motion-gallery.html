@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>余晖 · 动作放大镜</title>
+<style>
+*{box-sizing:border-box}
+:root{color-scheme:dark;--ink:#ffeee0;--quiet:#c8adb0;--hot:#ffbc8d;--edge:#edbbab2e}
+body{margin:0;font:15px/1.55 "Microsoft YaHei",system-ui,sans-serif;color:var(--ink);background:radial-gradient(ellipse at 75% 0,#482834 0,transparent 55%),#191521;min-height:100dvh}
+main{max-width:1280px;margin:auto;padding:26px clamp(14px,3vw,46px)}
+header,.line,.buttons,.transport{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+header{justify-content:space-between;margin-bottom:22px}
+h1,h2{font-weight:500;margin:0}h1{font:26px "STSong","SimSun",serif;letter-spacing:.14em}h2{font-size:18px}
+header i{display:inline-block;width:19px;height:19px;border-radius:50%;margin-right:12px;background:linear-gradient(#ffda8d 0 62%,transparent 62% 70%,#ed9479 70% 80%,transparent 80% 87%,#ed9479 87%)}
+small,.sub,output{color:var(--quiet);font-size:13px}.sub{margin:12px 0}output{font-variant-numeric:tabular-nums}
+section{display:grid;grid-template-columns:218px minmax(0,1fr);gap:30px}
+nav{display:flex;gap:4px;flex-direction:column}
+button,select{cursor:pointer;color:inherit;background:#ffffff06;font:inherit;font-size:14px;border:1px solid var(--edge);border-radius:9px;min-height:40px;padding:6px 13px}
+option{background:#312332}button:hover,select:hover{background:#fff1}button:focus-visible,select:focus-visible,input:focus-visible,.screen:focus-visible{outline:2px solid var(--hot)}
+nav button{border:1px solid transparent;background:none;text-align:left;padding:7px 10px;white-space:nowrap}
+nav button b{font-size:12px;font-weight:500;margin-right:13px;opacity:.68;font-variant-numeric:tabular-nums}
+nav button[aria-current=true]{border-color:#ffc48246;background:#ffa56a1e;color:var(--hot)}
+#pause{background:#ffc696;border-color:transparent;color:#392232;font-weight:600;min-width:72px}
+article{min-width:0}.line,.transport{justify-content:space-between}
+.screen{margin:12px 0;background:#100f16;position:relative;overflow:hidden;border-radius:14px;height:min(57dvh,616px);isolation:isolate;box-shadow:0 0 0 1px var(--edge);touch-action:pan-y}
+.screen.zoomed{cursor:grab;touch-action:none}.screen.zoomed:active{cursor:grabbing}
+video{display:block;width:100%;height:100%;object-fit:contain;transform-origin:center;image-rendering:pixelated;pointer-events:none}
+.buttons{gap:6px}button:active{transform:translateY(1px)}
+input{width:100%;margin:0 0 9px;cursor:pointer;accent-color:var(--hot);height:24px}
+#marks{border-top:1px solid var(--edge);margin-top:18px;padding-top:13px}#marks button{min-height:34px;font-size:13px;border:0;color:#efc3ab;padding:5px 10px}
+#err{position:absolute;inset:0;padding:30px;z-index:3}
+@media(max-width:860px){main{padding-top:16px}section{display:flex;flex-direction:column;gap:16px}nav{flex-direction:row;overflow:auto;padding-bottom:6px}nav button{flex-shrink:0;min-height:44px}header{margin-bottom:14px}.screen{height:auto;aspect-ratio:720/496}button,select{min-height:44px;padding:6px 9px}#marks button{min-height:40px}h1{font-size:22px}h2{font-size:16px}.transport{gap:8px}}
+@media(max-height:520px) and (orientation:landscape){header,.sub{display:none}main{padding:6px 12px}.screen{height:61dvh;aspect-ratio:auto;margin:4px 0}.line>h2{display:none}nav{max-height:62dvh;overflow-y:auto}section{display:grid;grid-template-columns:178px minmax(0,1fr);gap:12px}nav{flex-direction:column}nav button{font-size:13px;min-height:32px;padding:3px 5px}nav button b{margin-right:7px}input{margin:0}button,select{min-height:32px;font-size:13px;padding:3px 8px}}
+</style>
+<main>
+<header><h1><i></i>余晖 · 动作放大镜</h1><small>本地复核　·　静音　·　每秒 60 帧</small></header>
+<section>
+<nav aria-label="选择片段"></nav>
+<article>
+<div class="line"><h2></h2><output aria-label="播放位置"></output></div>
+<div class="screen" tabindex="0" aria-label="连续播放窗口，放大后可拖动"><video muted playsinline loop preload="auto"></video><div id="err" hidden>请完整解压后打开，保留旁边的「工程」文件夹。</div></div>
+<input type="range" min="0" value="0" step="1" aria-label="播放进度">
+<div class="transport">
+<div class="buttons"><button id="prev">上一帧</button><button id="pause">播放</button><button id="next">下一帧</button></div>
+<div class="buttons">
+<select id="speed" aria-label="播放速度"><option value=".125">⅛ 倍速</option><option value=".25">¼ 倍速</option><option selected value=".5">½ 倍速</option><option value="1">原速</option></select>
+<select id="zoom" aria-label="放大倍率"><option value="1">适应画面</option><option value="1.5">放大 1.5 倍</option><option value="2">放大 2 倍</option><option value="3">放大 3 倍</option><option value="4">放大 4 倍</option></select>
+</div></div>
+<div id="marks" class="buttons"></div>
+<p class="sub">选择动作即可循环播放。放大后拖动画面查看细节，左右方向键逐帧查看，空格暂停或继续。</p>
+<p class="sub">画面来自本地测试版的连续渲染。按固定时间步推进，截取场景局部并等比放大。用来观察动作衔接，实际游戏帧率另测。</p>
+</article></section>
+</main>
+<script>
+'use strict';
+const clips=/*DATA*/[],q=s=>document.querySelector(s),v=q('video'),area=q('.screen'),bar=q('input'),speed=q('#speed'),zoom=q('#zoom');
+let clip,shown=0,px=0,py=0,drag=null,selected=0,ticket=0;
+function fit(){
+ const z=+zoom.value,w=area.clientWidth,h=area.clientHeight,fit=Math.min(w/720,h/496);
+ const clamp=(a,b)=>Math.min(b,Math.max(-b,a));
+ px=clamp(px,Math.max(0,(fit*720*z-w)/2));py=clamp(py,Math.max(0,(fit*496*z-h)/2));
+ v.style.transform='translate('+px+'px,'+py+'px) scale('+z+')';area.classList.toggle('zoomed',z>1);
+}
+area.onpointerdown=e=>{if(+zoom.value===1)return;area.setPointerCapture(e.pointerId);drag=[e.clientX-px,e.clientY-py]};
+area.onpointermove=e=>{if(!drag)return;px=e.clientX-drag[0];py=e.clientY-drag[1];fit()};
+area.onlostpointercapture=()=>drag=null;
+zoom.onchange=fit;addEventListener('resize',fit);
+function sync(frame){
+ shown=Math.max(0,Math.min(clip.total-1,frame));bar.value=shown;
+ q('output').textContent=(shown/60).toFixed(2)+' 秒　·　第 '+(shown+1)+' / '+clip.total+' 帧';
+}
+function seek(i){sync(i);v.currentTime=(shown+.16)/60}
+function single(n){v.pause();seek(shown+n)}
+bar.oninput=()=>{v.pause();seek(+bar.value)};
+function resume(){v.playbackRate=+speed.value;v.play().catch(()=>{if(v.paused)q('#pause').textContent='播放'})}
+function toggle(){if(v.paused)resume();else v.pause()}
+v.onplay=()=>q('#pause').textContent='暂停';v.onpause=()=>q('#pause').textContent='播放';
+v.onerror=()=>q('#err').hidden=false;
+q('#prev').onclick=()=>single(-1);q('#next').onclick=()=>single(1);q('#pause').onclick=toggle;
+speed.onchange=()=>v.playbackRate=+speed.value;
+function choose(index){
+ const id=++ticket;
+ selected=index;clip=clips[index];px=py=0;fit();q('#err').hidden=true;
+ q('h2').textContent=clip.title;
+ const items=q('nav').children;
+ for(let j=0;j<items.length;j++)items[j].setAttribute('aria-current',String(j===index));
+ if(innerWidth<861)items[index].scrollIntoView({block:'nearest',inline:'nearest'});
+ q('#marks').replaceChildren();
+ for(const [label,i] of clip.marks){
+  const b=document.createElement('button');b.textContent=label;b.onclick=()=>{seek(i);resume()};q('#marks').append(b);
+ }
+ bar.max=clip.total-1;sync(0);v.pause();
+ v.src='./工程/verification/motion/current/'+clip.id+'.mp4';v.muted=true;v.defaultPlaybackRate=+speed.value;
+ const frame=(_,info)=>{if(id!==ticket)return;if(!v.paused&&!v.seeking)sync(Math.round(info.mediaTime*60));v.requestVideoFrameCallback(frame)};
+ if(v.requestVideoFrameCallback)v.requestVideoFrameCallback(frame);
+ else v.ontimeupdate=()=>{if(!v.paused)sync(Math.floor(v.currentTime*60))};
+ resume();
+}
+document.onkeydown=e=>{
+ if(e.altKey||e.metaKey||e.ctrlKey||e.target.matches('select,input'))return;
+ if(e.key==='ArrowLeft'||e.key==='ArrowRight')single(e.key==='ArrowLeft'?-1:1);
+ else if(e.key===' '&&!e.target.matches('button'))toggle();else return;
+ e.preventDefault();
+};
+clips.forEach(({title},i)=>{const b=document.createElement('button');b.innerHTML='<b>'+String(i+1).padStart(2,'0')+'</b>';b.append(title);b.onclick=()=>choose(i);q('nav').append(b)});
+const initial=clips.findIndex(c=>c.id===(location.hash.slice(1)||'lap'));
+choose(Math.max(0,initial));
+</script></html>

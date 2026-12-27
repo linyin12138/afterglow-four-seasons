@@ -1,0 +1,1 @@
+const assert=require('node:assert/strict'),{MobileViewCycle}=require('../dist/idle-life.js');const v=new MobileViewCycle();for(let i=0;i<100;i++){assert.equal(v.next(),'four-seasons');assert.equal(v.next(),'landscape-single');assert.equal(v.next(),'portrait');}console.log('Passed: retained mobile three-step cycle without replacement idle animations.');
