@@ -7,3 +7,4 @@ public-site/
 .openai/
 ~$*
 .DS_Store
+public-web/
