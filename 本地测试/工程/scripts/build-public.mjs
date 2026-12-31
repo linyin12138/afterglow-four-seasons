@@ -18,7 +18,7 @@ for(const name of fs.readdirSync(path.join(source,'assets'))){
  if(['dusk-detail.png','visit-ready.png','person-ready.png','rear-ready.png'].includes(name))continue;
  const bytes=fs.readFileSync(path.join(source,'assets',name));
  fs.writeFileSync(path.join(site,'assets',name),bytes);
- if(/\.(mp3|m4a)$/.test(name)){
+ if(name!=='lake-fire.mp3'&&/\.(mp3|m4a)$/.test(name)){
    const index=zip.indexOf(bytes);if(index<0)throw Error('Rebuild the wallpaper package before release: '+name);
    tracks.push({index,end:index+bytes.length,name:'assets/'+name});
  }
@@ -31,12 +31,12 @@ for(const t of tracks.sort((a,b)=>a.index-b.index)){
 }
 fragments.push(zip.subarray(at));
 const shell=Buffer.concat(fragments);
-fs.writeFileSync(path.join(site,'downloads','wallpaper.bin'),shell);
+fs.writeFileSync(path.join(site,'downloads','wallpaper.zip'),shell);
 const patch=(file,edit)=>{let s=fs.readFileSync(file,'utf8'),result=edit(s);if(s===result)throw Error('Template changed: '+file);fs.writeFileSync(file,result)};
 patch(path.join(site,'index.html'),s=>s.replace('本地后台测试版 · ','').replace('.desktop-float #local-debug-panel{display:none}','').replaceAll('显示一句歌词','歌词陪伴 · 关').replace('href="downloads/'+archive+'"','href="#desktop-guide"'));
 fs.writeFileSync(path.join(site,'ambient.js'),fs.readFileSync(path.join(root,'scripts/wallpaper-events.js'),'utf8').replace("buildEdition='wallpaper'","buildEdition='public'"));
 patch(path.join(output,'scripts/build-bundle.mjs'),s=>s.replace('local-debug.js','ambient.js'));
-patch(path.join(site,'pixel-seat.js'),s=>s.replace(',#local-debug-panel','').replace(/const events=SceneEvents\.bind\(\{[^]*?\n\}\);/,'const events=SceneEvents.bind({models:{walk,fish,cat:feline,rest,couple,lyrics,butterflies}});'));
+patch(path.join(site,'pixel-seat.js'),s=>s.replace("||e.target.closest?.('#local-debug-panel')",'').replace(/const events=SceneEvents\.bind\(\{[^]*?\n\}\);/,'const events=SceneEvents.bind({models:{walk,fish,cat:feline,rest,couple,lyrics,butterflies}});'));
 function downloadHandler(e){
   if(document.getElementById('wallpaper-archive')||download.protocol==='blob:')return;
   e.preventDefault();
@@ -51,7 +51,7 @@ function downloadHandler(e){
   };
   (async()=>{
     const layout=ZIP_LAYOUT;
-    const [shell,...music]=await Promise.all([read('downloads/wallpaper.bin'),...layout.map(t=>read(t[1]))]);
+    const [shell,...music]=await Promise.all([read('downloads/wallpaper.zip'),...layout.map(t=>read(t[1]))]);
     let i=0;const all=[];
     layout.forEach(([bytes],n)=>{all.push(shell.subarray(i,i+bytes),music[n]);i+=bytes});
     all.push(shell.subarray(i));

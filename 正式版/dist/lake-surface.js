@@ -166,6 +166,9 @@ class LakeSurface {
   const {columns:n,rows:h}=LakeSurface,{table,falloff,sun,tube,iceGap}=this.field;
   const strength=this.strength,gap=this.gap,free=this.free,buffer=this.fieldData.data,src=this.ref;
   const powers=this.power,alphas=this.alpha;
+  // Read each neighboring RGBA texel once. An explicit little-endian view
+  // makes the channel shifts independent of host byte order and alignment.
+  const rgba=new DataView(src.buffer,src.byteOffset,src.byteLength);
   // Cache opacity and force only until the light, ice or the plant mask changes.
   if(this.energyDirty){
    for(let y=1;y<h-1;y++)for(let x=0,i=y*n;x<n;x++,i++){
@@ -180,28 +183,60 @@ class LakeSurface {
    let lastX=0,lastY=0,lastGlint=0;
    const dy=1.25+y*.0125,dx=1.43+y*.017;
    for(let ix=begin,j=y*n+begin;ix<end;ix++,j++){
-    const k=j*8;
-    const power=powers[j],q=j*12;
+    const k=j<<3;
+    const power=powers[j],q=j*12|0;
     if(power<.003){buffer[q+3]=buffer[q+7]=buffer[q+11]=0;lastX=lastY=lastGlint=0;continue;}
-    const first=table[k]*a+table[k+1]*b,second=table[k+2]*c+table[k+3]*d,
+    const t2=table[k+2],t3=table[k+3],shine=sun[j];
+    const first=table[k]*a+table[k+1]*b,second=t2*c+t3*d,
      third=table[k+4]*e+table[k+5]*f,fourth=table[k+6]*u+table[k+7]*v;
     const wave=first+second+third+fourth;
     const mx=power*(first-second+third*.77-fourth*1.45)*(dx+3.55*tube[j]);
     const my=power*wave*dy;
-    const face=wave*.83+(table[k+3]*c-table[k+2]*d)*.7+.26*fourth;
-    const sparkle=Math.max(0,face-.31+.145*sun[j]);
-    const lum=power*(face*(6+11*sun[j])+sparkle*sparkle*(63+310*sun[j]));
+    const face=wave*.83+(t3*c-t2*d)*.7+.26*fourth;
+    const sparkle=Math.max(0,face-.31+.145*shine);
+    const lum=power*(face*(6+11*shine)+sparkle*sparkle*(63+310*shine));
     const alpha=alphas[j];
     if(ix===begin){lastX=mx;lastY=my;lastGlint=lum;}
     const sx=(mx-lastX)/3,sy=(my-lastY)/3,sl=(lum-lastGlint)/3;
-    for(let local=0,x=ix*3,at=q;local<3;local++,x++,at+=4){
+    // Each cell spans exactly three pixels. Unroll in order so the three
+    // floating point increments and Uint8ClampedArray rounding stay intact.
+    {
+     const x=ix*3,at=q;
      lastX+=sx;lastY+=sy;lastGlint+=sl;
      const px=Math.max(0,Math.min(958.99,x+lastX)),py=Math.max(0,Math.min(126.99,y+lastY));
-     const col=px|0,row=py|0,srcAt=(col+row*960)*4,fx=px-col,fy=py-row;
+     const col=px|0,row=py|0,srcAt=(col+row*960)<<2,fx=px-col,fy=py-row;
      const left=1-fx,top=1-fy,p00=top*left,p01=top*fx,p10=fy*left,p11=fy*fx;
-     buffer[at]=p00*src[srcAt]+p01*src[srcAt+4]+p10*src[srcAt+3840]+p11*src[srcAt+3844]+lastGlint;
-     buffer[at+1]=p00*src[srcAt+1]+p01*src[srcAt+5]+p10*src[srcAt+3841]+p11*src[srcAt+3845]+lastGlint*.92;
-     buffer[at+2]=p00*src[srcAt+2]+p01*src[srcAt+6]+p10*src[srcAt+3842]+p11*src[srcAt+3846]+lastGlint*.72;
+     const z0=rgba.getInt32(srcAt,true),z1=rgba.getInt32(srcAt+4,true),
+      z2=rgba.getInt32(srcAt+3840,true),z3=rgba.getInt32(srcAt+3844,true);
+     buffer[at]=p00*(z0&255)+p01*(z1&255)+p10*(z2&255)+p11*(z3&255)+lastGlint;
+     buffer[at+1]=p00*(z0>>>8&255)+p01*(z1>>>8&255)+p10*(z2>>>8&255)+p11*(z3>>>8&255)+lastGlint*.92;
+     buffer[at+2]=p00*(z0>>>16&255)+p01*(z1>>>16&255)+p10*(z2>>>16&255)+p11*(z3>>>16&255)+lastGlint*.72;
+     buffer[at+3]=alpha;
+    }
+    {
+     const x=ix*3+1,at=q+4;
+     lastX+=sx;lastY+=sy;lastGlint+=sl;
+     const px=Math.max(0,Math.min(958.99,x+lastX)),py=Math.max(0,Math.min(126.99,y+lastY));
+     const col=px|0,row=py|0,srcAt=(col+row*960)<<2,fx=px-col,fy=py-row;
+     const left=1-fx,top=1-fy,p00=top*left,p01=top*fx,p10=fy*left,p11=fy*fx;
+     const z0=rgba.getInt32(srcAt,true),z1=rgba.getInt32(srcAt+4,true),
+      z2=rgba.getInt32(srcAt+3840,true),z3=rgba.getInt32(srcAt+3844,true);
+     buffer[at]=p00*(z0&255)+p01*(z1&255)+p10*(z2&255)+p11*(z3&255)+lastGlint;
+     buffer[at+1]=p00*(z0>>>8&255)+p01*(z1>>>8&255)+p10*(z2>>>8&255)+p11*(z3>>>8&255)+lastGlint*.92;
+     buffer[at+2]=p00*(z0>>>16&255)+p01*(z1>>>16&255)+p10*(z2>>>16&255)+p11*(z3>>>16&255)+lastGlint*.72;
+     buffer[at+3]=alpha;
+    }
+    {
+     const x=ix*3+2,at=q+8;
+     lastX+=sx;lastY+=sy;lastGlint+=sl;
+     const px=Math.max(0,Math.min(958.99,x+lastX)),py=Math.max(0,Math.min(126.99,y+lastY));
+     const col=px|0,row=py|0,srcAt=(col+row*960)<<2,fx=px-col,fy=py-row;
+     const left=1-fx,top=1-fy,p00=top*left,p01=top*fx,p10=fy*left,p11=fy*fx;
+     const z0=rgba.getInt32(srcAt,true),z1=rgba.getInt32(srcAt+4,true),
+      z2=rgba.getInt32(srcAt+3840,true),z3=rgba.getInt32(srcAt+3844,true);
+     buffer[at]=p00*(z0&255)+p01*(z1&255)+p10*(z2&255)+p11*(z3&255)+lastGlint;
+     buffer[at+1]=p00*(z0>>>8&255)+p01*(z1>>>8&255)+p10*(z2>>>8&255)+p11*(z3>>>8&255)+lastGlint*.92;
+     buffer[at+2]=p00*(z0>>>16&255)+p01*(z1>>>16&255)+p10*(z2>>>16&255)+p11*(z3>>>16&255)+lastGlint*.72;
      buffer[at+3]=alpha;
     }
     lastX=mx;lastY=my;lastGlint=lum;

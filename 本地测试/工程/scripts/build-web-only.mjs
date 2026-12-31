@@ -7,7 +7,7 @@ import {spawnSync} from 'node:child_process';
 const root=fileURLToPath(new URL('../',import.meta.url)), src=path.join(root,'public-site');
 const dst=path.join(root,'public-web'),dist=path.join(dst,'dist');
 if(fs.existsSync(dst))throw Error('Move the last public-web build before generating the next one');
-const href='https://github.com/linyin12138/afterglow-four-seasons/releases/download/v2026.12.27/afterglow-wallpaper-x64.zip';
+const href='https://github.com/linyin12138/afterglow-four-seasons/releases/download/v2026.12.31/afterglow-wallpaper-x64.zip';
 const metadata=JSON.parse(fs.readFileSync(path.join(src,'manifest.json'),'utf8'));
 fs.mkdirSync(path.join(dst,'scripts'),{recursive:true});
 for(const f of ['build-bundle.mjs','serve.mjs'])fs.copyFileSync(path.join(src,'scripts',f),path.join(dst,'scripts',f));
@@ -20,7 +20,7 @@ const result={size:0,wallpaper:metadata.wallpaper,download:href,files:{}};
 for(const rel of fs.readdirSync(dist,{recursive:true}).sort()){
  const f=path.join(dist,rel);if(!fs.statSync(f).isFile())continue;
  const b=fs.readFileSync(f);
- if(!/\.(png|webp|m4a|mp3|html|js)$/.test(rel)||(/\.js$/.test(rel)&&/wallpaper\.bin|local-debug/.test(b)))throw Error('Unexpected web file: '+rel);
+ if(!/\.(png|webp|m4a|mp3|html|js)$/.test(rel)||(/\.js$/.test(rel)&&/wallpaper\.zip|local-debug/.test(b)))throw Error('Unexpected web file: '+rel);
  result.files[rel.replaceAll('\\','/')]={bytes:b.length,sha256:createHash('sha256').update(b).digest('hex')};result.size+=b.length;
 }
 if(!fs.readFileSync(path.join(dist,'index.html'),'utf8').includes(href))throw Error('No download link');

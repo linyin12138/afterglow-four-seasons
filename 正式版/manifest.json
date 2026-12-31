@@ -1,14 +1,14 @@
 {
-  "size": 21424296,
-  "wallpaper": "ed1c10f007cc0a61d55c45e7aa120b8ea0400301866785b51a427eff6bd2cb9c",
+  "size": 22220058,
+  "wallpaper": "6f23674a58200693e277213017e60f68b87c6161ddb8fa055273b874ccbfa2b5",
   "files": {
     "ambient.js": {
       "bytes": 772,
       "sha256": "dbef9407a05e012cbf21fe19232dbcc52677f514e9211ac0ed56e5f394de45d1"
     },
     "app.js": {
-      "bytes": 259422,
-      "sha256": "f7ea36b7aec26d6bfab2f47a386878052322f3826addd91fe56484e10edc901e"
+      "bytes": 358188,
+      "sha256": "71f526ba452fcc57781c19303e916514a1a0e30b4a4bce8dca0451fd7e854acf"
     },
     "assets/cat-actions-ready.png": {
       "bytes": 126222,
@@ -57,6 +57,10 @@
     "assets/jj-rear-ready.png": {
       "bytes": 3358,
       "sha256": "00f7a9d1510e230aefc0c03a67dc9218a29b66ee82ba4c271d31edff2e2fb9f8"
+    },
+    "assets/lake-fire.mp3": {
+      "bytes": 240812,
+      "sha256": "a212f0bfead77b585de88729f59ce556ba44aadc8260d08dcdbf30f28719eea7"
     },
     "assets/lap.webp": {
       "bytes": 1610830,
@@ -110,17 +114,25 @@
       "bytes": 16896,
       "sha256": "57a3d60f613e839e0b709dc3c82ea46db9bb8fc25db4a3a31ea342deaa38bb1d"
     },
-    "downloads/wallpaper.bin": {
-      "bytes": 3630141,
-      "sha256": "6d13f4103b528e6ca9fce3de5c1c8e92310e66e4d27c3bcbd7cdf2fe707fd843"
+    "downloads/wallpaper.zip": {
+      "bytes": 3910490,
+      "sha256": "52dbfbd93250937acb2dbdfd766ec4aab54bdf033ac334929a828a2b11d07b33"
+    },
+    "firework-sound.js": {
+      "bytes": 17886,
+      "sha256": "29a283ec4778666bca3f11729ea22eda77be5adacc71ec6662b678da31bba081"
+    },
+    "fireworks.js": {
+      "bytes": 141495,
+      "sha256": "1e2700760f3f6947bd94b75794747ff04eb3df42e2fb8474f0fc95c8382e129e"
     },
     "fish-life.js": {
       "bytes": 3413,
       "sha256": "7eff44ac2c1200fadd9d753822fc7ae3604e57de43bc614ba5bd6f02616323d8"
     },
     "floating-display.js": {
-      "bytes": 7887,
-      "sha256": "2a8f3fa57e1d6018e6ad8e7286f66ce6d2f3e782bf21879bf2c90d9d25ea099a"
+      "bytes": 7881,
+      "sha256": "874ad17b366e9925ea13ec377f52cd392770bbb8e95325947d9e6b41af1ce682"
     },
     "heart-balloon.js": {
       "bytes": 1821,
@@ -131,28 +143,28 @@
       "sha256": "62f9b8b33c3edffa74eb6ed42bf948dc80ead5ab40b72ec72138971286ff25ce"
     },
     "index.html": {
-      "bytes": 34551,
-      "sha256": "5bb96657f379de6671de0a3c7ba7820eaf7a11beb1505d5bc907e2e7afa6065e"
+      "bytes": 39139,
+      "sha256": "a25629aa849cd4d689d9bbf8fa014e88a7b2130a7419666aac453616dd25f145"
     },
     "interaction.js": {
       "bytes": 29353,
       "sha256": "96ba4cb0d7c42f317fd8af6fe3b3640a422c91d196ca8446e109a3bfce466dff"
     },
     "lake-surface.js": {
-      "bytes": 17257,
-      "sha256": "97f21560683932fbac837e25fcaa5748dd12b5026d72d49bc71969e99ec9c924"
+      "bytes": 19296,
+      "sha256": "c7e6a179f2a4506b2527b007a7d8d4b726793780fd1f14fa50ecdba748ddce13"
     },
     "lap-duet.js": {
       "bytes": 12951,
       "sha256": "68b5c8f9b9085bfb2921113d7d4099d6cd3292db5e775e32d59ceac52025a5a8"
     },
     "pixel-rig.js": {
-      "bytes": 85329,
-      "sha256": "60633e37cd413ec84664a8050287d87b0c53da40c0bac54bccf0d03160b3b10c"
+      "bytes": 85552,
+      "sha256": "baeb6239dba18d73ba0d8c38dd201fab9c035314d80833b534e70efcaa78ba14"
     },
     "pixel-seat.js": {
-      "bytes": 56847,
-      "sha256": "8193e5e7f6dfa0713b66326fd05bac66c56ddadc21cfa5ea265220cd28419d01"
+      "bytes": 65026,
+      "sha256": "21b0123d4b1564d088f20b9ad688e00bc9a342c48e2c64ab2e1a4fc4c9b7ffec"
     },
     "render-budget.js": {
       "bytes": 1302,
@@ -163,12 +175,12 @@
       "sha256": "21acb04a107e17c43dcc3680ec5be214b03989b57998e6956c7401176f90a4ec"
     },
     "scene-music.js": {
-      "bytes": 6035,
-      "sha256": "82c1a7257307c1473899b067066dad56d21d421e3ed5245ec000f2931decabf1"
+      "bytes": 6452,
+      "sha256": "9da268b2101338a133062c0cca3934e179bd7362244baeddc83ea0eb9ce90560"
     },
     "scene-tools.js": {
       "bytes": 8453,
-      "sha256": "a26722ece034ee1010c8cb524ab86c67d0f99a4aea4942221a3f867df6ae0e02"
+      "sha256": "c4314e589f55850fba58e9de89143213d5a7d032c15347bc97bf13e4d5aeb7bd"
     },
     "season-cycle.js": {
       "bytes": 5057,
@@ -179,12 +191,12 @@
       "sha256": "9d37da7b18fb8950284c4f7ccb6f5036904c7c92a8a530e164e4fcfa88010a9f"
     },
     "season-panorama.js": {
-      "bytes": 10551,
-      "sha256": "7fe9c4d3e9dd3dcbf314b390059e3a362c1100f15bd6d6e89395682437bcd650"
+      "bytes": 10626,
+      "sha256": "c2027699da73e6f3ce773c709c295a338cf564e4ad8b3def6e93fac27a707e3a"
     },
     "seasons.js": {
-      "bytes": 30612,
-      "sha256": "f33e82598587293972bed837452334af4535886e32f455bf5abc8f910be34472"
+      "bytes": 31551,
+      "sha256": "7199997e236cb9f3b54c25d7c318381106e04afe835b52f0ffb908d07699a9d3"
     }
   }
 }

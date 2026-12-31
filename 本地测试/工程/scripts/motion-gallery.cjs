@@ -23,6 +23,20 @@ const clips=Object.entries(marks).map(([id,starts])=>{
  }
  return{id,title,total,marks:Object.entries(starts).sort((a,b)=>a[1]-b[1])};
 });
+const show='湖畔烟花-完整实录.mp4';
+if(fs.existsSync(path.resolve(__dirname,'../../',show))){
+ clips.push({id:'fireworks',title:'湖畔烟花',total:4620,w:1920,h:1080,src:'./'+show,marks:[
+  ['岸边发射',39,1],['铜金与冰蓝',200,1],['迎光和背光',169,4,.703,.861],['远近接力',531,1],
+  ['升空红光',112,1],['二次绽放',350,2,.45,.33],
+  ['低空交叉',1246,1],['第一轮齐放',1389,1],['水面倒影',2252,2,.49,.76],['远近同框',2707,1],
+  ['人物与长椅受光',3542,4,.703,.861],['压轴金柳',4135,1],['烟散',4445,1],
+  ['金丝缓落',300,4,.39,.33],['湖面渐亮',1945,2,.49,.71],
+  ['火光接力',2617,4,.48,.29],['余火入林',4360,2,.49,.46],
+  ['四秒静场',1674,1],['独弹升空',1917,1],['熄光等待',2061,1],['红玉绽放',2184,1],
+  ['湖岸齐放',3508,1],['金蓝回归',3718,1],
+  ['升空连闪',1936,2,.508,.46],['冷暖交汇',3432,1]
+ ]});
+}
 const html=fs.readFileSync(path.join(__dirname,'motion-gallery.html'),'utf8').replace('/*DATA*/[]',JSON.stringify(clips));
 fs.writeFileSync(path.resolve(__dirname,'../../余晖-动作放大镜.html'),html);
 console.log('clips',clips.length,'frames',clips.reduce((s,c)=>s+c.total,0));

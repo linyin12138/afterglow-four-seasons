@@ -11,7 +11,7 @@ const {chromium}=require(process.env.PLAYWRIGHT_PACKAGE||'playwright'),assert=re
   const directory=process.env.MOTION_DIR||'current';
   const ids=(process.env.REPLAY_CLIPS||'').split(',').filter(Boolean);
   const all=await p.evaluate(()=>clips);
-  if(directory!=='current')for(const c of all.filter(c=>ids.includes(c.id)))c.total=JSON.parse(fs.readFileSync(path.resolve('verification/motion',directory,c.id+'.json'))).total;const chosen=all.filter(({id})=>!ids.length||ids.includes(id));assert(chosen.length>0);
+  if(directory!=='current')for(const c of all.filter(c=>!c.src&&ids.includes(c.id)))c.total=JSON.parse(fs.readFileSync(path.resolve('verification/motion',directory,c.id+'.json'))).total;const chosen=all.filter(({id})=>!ids.length||ids.includes(id));assert(chosen.length>0);
   // Verify the actual player controls first, including seeking while paused.
   for(const [w,h] of [[1280,860],[390,844],[844,390]]){
    await p.setViewportSize({width:w,height:h});
@@ -49,7 +49,7 @@ const {chromium}=require(process.env.PLAYWRIGHT_PACKAGE||'playwright'),assert=re
        slot=v.requestVideoFrameCallback(take);
       };
       v.onended=()=>{v.cancelVideoFrameCallback(slot);clearTimeout(deadline);record.duration=v.duration;record.rate=v.playbackRate;const quality=v.getVideoPlaybackQuality();record.decoded=quality.totalVideoFrames;record.dropped=quality.droppedVideoFrames;ok()};
-      v.onerror=()=>bad(Error('decode '+c.id));v.src='./工程/verification/motion/'+directory+'/'+c.id+'.mp4';
+      v.onerror=()=>bad(Error('decode '+c.id));v.src=c.src||'./工程/verification/motion/'+directory+'/'+c.id+'.mp4';
       v.defaultPlaybackRate=.5;v.playbackRate=.5;slot=v.requestVideoFrameCallback(take);v.play().catch(bad);
      });
      await receipt(record);

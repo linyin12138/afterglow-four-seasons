@@ -51,9 +51,9 @@ class SeasonPanorama {
   this.worlds=worlds;const make=()=>worlds[0].makeCanvas(true);
   this.canvas=worlds[0].makeCanvas(false);this.g=this.canvas.getContext('2d');this.seasonCanvas=make();this.seasonG=this.seasonCanvas.getContext('2d');
   this.scratch=make();this.scratchG=this.scratch.getContext('2d');this.weatherCanvas=make();this.weatherG=this.weatherCanvas.getContext('2d');
-  this.benchCanvas=make();this.benchCanvas.width=128;this.benchCanvas.height=64;this.benchG=this.benchCanvas.getContext('2d');this.benchG.imageSmoothingEnabled=false;
-  this.winterBench=make();this.winterBench.width=128;this.winterBench.height=64;this.winterBenchG=this.winterBench.getContext('2d');this.winterBenchG.imageSmoothingEnabled=false;
-  this.benchMask=make();this.benchMask.width=128;this.benchMask.height=1;
+  this.benchCanvas=worlds[0].makeCanvas(true,true);this.benchCanvas.width=128;this.benchCanvas.height=64;this.benchG=this.benchCanvas.getContext('2d');this.benchG.imageSmoothingEnabled=false;
+  this.winterBench=worlds[0].makeCanvas(true,true);this.winterBench.width=128;this.winterBench.height=64;this.winterBenchG=this.winterBench.getContext('2d');this.winterBenchG.imageSmoothingEnabled=false;
+  this.benchMask=worlds[0].makeCanvas(true,true);this.benchMask.width=128;this.benchMask.height=1;
   this.clock={snow:0,ice:0};this.dock=678;this.base=null;this.amount=1;this.lastComposition='';this.lastSeason='';this.viewKey='';
   this.masks=worlds.map(()=>{const c=make();c.height=1;return c;});this.maskContexts=this.masks.map(c=>c.getContext('2d'));
   this.maskPixels=this.maskContexts.map(ctx=>{const im=ctx.createImageData(960,1);im.data.fill(255);return im;});

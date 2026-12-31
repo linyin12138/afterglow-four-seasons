@@ -1,6 +1,6 @@
 import fs from 'node:fs';import path from 'node:path';import {fileURLToPath} from 'node:url';
 const root=fileURLToPath(new URL('../',import.meta.url)),dist=path.join(root,'dist');
-export const scripts=['interaction.js','season-cycle.js','season-growth.js','seasons.js','cat-life.js','render-budget.js','season-panorama.js','idle-life.js','fish-life.js','butterflies.js','pixel-rig.js','lap-duet.js','heart-balloon.js','companion.js','scene-music.js','local-debug.js','floating-display.js','scene-tools.js','scene-detail.js','lake-surface.js','pixel-seat.js'];
+export const scripts=['interaction.js','season-cycle.js','season-growth.js','seasons.js','cat-life.js','render-budget.js','season-panorama.js','idle-life.js','fish-life.js','butterflies.js','pixel-rig.js','lap-duet.js','heart-balloon.js','companion.js','scene-music.js','local-debug.js','floating-display.js','scene-tools.js','scene-detail.js','lake-surface.js','fireworks.js','firework-sound.js','pixel-seat.js'];
 const out=scripts.map(s=>'/* '+s+' */\n'+fs.readFileSync(path.join(dist,s),'utf8')).join('\n;\n')+'\n';
 import {createRequire} from 'node:module';
 const require=createRequire(import.meta.url);

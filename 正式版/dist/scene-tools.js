@@ -49,16 +49,16 @@ function bindSceneTools({canvas,clearMoveInput,floating,resize,loaded}){
     return new Uint8Array(await res.arrayBuffer());
   };
   (async()=>{
-    const layout=[[3358868,"assets/scene-song.m4a"],[60,"assets/scene-spring.m4a"],[60,"assets/scene-summer.m4a"],[60,"assets/scene-winter.m4a"],[62,"assets/season-journey.mp3"]];
-    const [shell,...music]=await Promise.all([read('downloads/wallpaper.bin'),...layout.map(t=>read(t[1]))]);
+    const layout=[[3639217,"assets/scene-song.m4a"],[60,"assets/scene-spring.m4a"],[60,"assets/scene-summer.m4a"],[60,"assets/scene-winter.m4a"],[62,"assets/season-journey.mp3"]];
+    const [shell,...music]=await Promise.all([read('downloads/wallpaper.zip'),...layout.map(t=>read(t[1]))]);
     let i=0;const all=[];
     layout.forEach(([bytes],n)=>{all.push(shell.subarray(i,i+bytes),music[n]);i+=bytes});
     all.push(shell.subarray(i));
     const blob=new Blob(all,{type:'application/zip'});
-    if(blob.size!==17525640)throw Error('Size mismatch');
+    if(blob.size!==17805989)throw Error('Size mismatch');
     if(window.crypto?.subtle){
      const digest=await crypto.subtle.digest('SHA-256',await blob.arrayBuffer());
-     if(Array.from(new Uint8Array(digest),x=>x.toString(16).padStart(2,'0')).join('')!=="ed1c10f007cc0a61d55c45e7aa120b8ea0400301866785b51a427eff6bd2cb9c")throw Error('Checksum mismatch');
+     if(Array.from(new Uint8Array(digest),x=>x.toString(16).padStart(2,'0')).join('')!=="6f23674a58200693e277213017e60f68b87c6161ddb8fa055273b874ccbfa2b5")throw Error('Checksum mismatch');
     }
     const url=URL.createObjectURL(blob),a=document.createElement('a');a.download=download.download;a.href=url;
     document.body.appendChild(a);a.click();a.remove();

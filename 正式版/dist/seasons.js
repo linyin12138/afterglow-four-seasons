@@ -2,7 +2,7 @@
 class SeasonWorld {
  static ease(t){return t<=0?0:t>=1?1:t*t*(3-2*t);}
  constructor(base,bench=678,visibleWidth=960){this.plantRegion=SeasonGrowth.beside(bench,visibleWidth);this.clock=new SeasonCycle();if(this.clock.index===3){this.clock.snow=.27;this.clock.flakes=.41;}this.width=base.width;this.height=base.height;this.time=0;this.windDistance=0;this.refresh=0;this.footprints=[];this.lastFoot=610;this.canvas=this.makeCanvas(false);this.g=this.canvas.getContext('2d');this.g.imageSmoothingEnabled=false;this.snowCanvas=this.makeCanvas(true);this.snowG=this.snowCanvas.getContext('2d');this.snowImage=this.snowG.createImageData(this.width,this.height);this.palettes=[];this.detail=1;this.reduced=typeof matchMedia!=='undefined'&&matchMedia('(prefers-reduced-motion: reduce)').matches;this.lastComposition='';this.lastSnow='';this.lastBench=-1;this.printVersion=0;this.uiRefresh=0;this.build(base);this.prepareDetails();this.ecology=new SeasonEcosystem(this);this.compose();this.connectUI();}
- makeCanvas(alpha){const c=document.createElement('canvas');c.width=this.width;c.height=this.height;c.getContext('2d',{alpha}).imageSmoothingEnabled=false;return window.SceneSurface?window.SceneSurface.watch(c):c;}
+ makeCanvas(alpha,readable=false){const c=document.createElement('canvas');c.width=this.width;c.height=this.height;c.getContext('2d',readable?{alpha,willReadFrequently:true}:{alpha}).imageSmoothingEnabled=false;return window.SceneSurface?window.SceneSurface.watch(c):c;}
  // Snow colours come from the shared landscape. Mutable pixels and the
  // pressure left by a visitor must belong to just one world.
  useSnowSource(shared){
@@ -269,7 +269,7 @@ class SeasonWorld {
   const cap=this.benchCaps[0];
   if(key!==this.lastBench){
    this.lastBench=key;
-   const q=cap.getContext('2d');
+   const q=cap.getContext('2d',{willReadFrequently:true});
    q.clearRect(0,0,108,44);
    const curve=v=>v<=0?0:v>=1?1:v*v*(3-2*v);
    const press=(x,t)=>{
@@ -325,7 +325,19 @@ class SeasonWorld {
    g.globalAlpha=.44*c.fog;g.drawImage(this.fogSheet,snap(-94+88*Math.cos(t*.027+.4)),313,1152,83);
    g.globalAlpha=1;
   }
-  const bloom=c.bloom*(1-c.snow);if(bloom>.05){g.globalAlpha=bloom*.75;for(let i=0;i<Math.ceil(this.fx.petals.length*detail);i++){const p=this.fx.petals[i],x=(p.x+t*3+drift*5+Math.sin(t*.5+p.phase)*5)%960,y=391+((p.y*.24+t*3.3)%143);g.fillStyle=i%2?'#e4b0c2':'#efcbd0';g.fillRect(snap(x),snap(y),2,1);if(i%3===0)g.fillRect(snap(x+1),snap(y+1),1,1);}g.globalAlpha=1;}
+  // Keep the particles in world space until Canvas covers the final device
+  // pixels. Snapping them first makes even a light breeze look like a stutter.
+  const bloom=c.bloom*(1-c.snow);
+  if(bloom>.05){
+   g.globalAlpha=bloom*.75;
+   for(let i=0;i<Math.ceil(this.fx.petals.length*detail);i++){
+    const p=this.fx.petals[i],turn=t*.88+p.phase;
+    const x=(p.x+t*3+drift*5+Math.sin(t*.5+p.phase)*5)%960,y=391+((p.y*.24+t*3.3)%143);
+    g.fillStyle=i%2?'#e4b0c2':'#efcbd0';
+    g.beginPath();g.ellipse(x,y,i%3?1.16:1.43,.44+.27*Math.abs(Math.sin(turn)),.74*Math.cos(turn),0,Math.PI*2);g.fill();
+   }
+   g.globalAlpha=1;
+  }
   if(c.rain>.015){
    const fall=c.weights[2];
    g.lineWidth=.68+.17*fall;
@@ -359,21 +371,32 @@ class SeasonWorld {
     if(!visible)continue;
     const h=p.y+t*(6.1+10.28*d),age=h%512,cycle=Math.floor(h/512);
     const yaw=Math.cos(t*(1.55+d)+p.phase),wobble=Math.sin(t*(.89+d*.31)+p.phase);
-    const x=snap((p.x+990+t*(2.7+3.1*d)+drift*8+cycle*263+11*wobble+2*yaw)%980-10);
-    const y=snap(age-3+Math.sin(t*1.7+p.phase)*3.1+wobble*1.1);
+    const x=(p.x+990+t*(2.7+3.1*d)+drift*8+cycle*263+11*wobble+2*yaw)%980-10;
+    const y=age-3+Math.sin(t*1.7+p.phase)*3.1+wobble*1.1;
     const v=visible*weight*Math.max(0,Math.min(1,(506-y)/12,(y+3)/22));
     if(v<.01)continue;
-    const span=Math.max(1,Math.round((2.1+3.55*d)*(.40+.60*Math.abs(yaw)))),slope=wobble>.05?1:-1;
-    g.globalAlpha=v*(.28+.52*d);g.fillStyle='#734043';
-    g.fillRect(x-1,y+.8,span,1);
-    g.globalAlpha=v*(.37+.61*d);g.fillStyle=colours[(i+cycle)%7];
-    g.fillRect(x-1,y,span,1);
-    if(d>.58){g.fillRect(x+.5,y-slope,Math.max(1,span*.54),1);g.fillStyle='#f6bd7c';g.fillRect(x,y-.5,1,1);}
-    if(d>.83){g.fillStyle='#804040';g.fillRect(x-1.5,y+slope,1,1);}
+    const len=(1.25+1.86*d)*(.51+.49*Math.abs(yaw)),w=.62+1.09*d;
+    const angle=.74*wobble+.31*yaw,cx=Math.cos(angle),sy=Math.sin(angle);
+    const dx=cx*len,dy=sy*len,bx=-sy*w,by=cx*w;
+    g.globalAlpha=v*(.46+.54*d);g.fillStyle=colours[(i+cycle)%7];
+    g.beginPath();g.moveTo(x-dx,y-dy);g.quadraticCurveTo(x+bx*1.56,y+by*1.56,x+dx,y+dy);
+    g.quadraticCurveTo(x-bx*1.28,y-by*1.28,x-dx,y-dy);g.fill();
+    if(d>.54){
+     g.globalAlpha*=.72;g.strokeStyle='#854237';g.lineWidth=.46;
+     g.beginPath();g.moveTo(x-dx*1.24,y-dy*1.24);g.lineTo(x+dx*.62,y+dy*.62);g.stroke();
+    }
    }
    g.globalAlpha=1;
   }
-  if(c.summer>.03){for(let i=0;i<Math.ceil(this.fx.flies.length*detail);i++){const p=this.fx.flies[i],x=p.x+Math.sin(t*.27+p.phase)*4,y=452+p.y*.065+Math.sin(t*.42+p.phase)*3,a=c.summer*(.1+.5*Math.max(0,Math.sin(t*.85+p.phase)));g.fillStyle='rgba(224,234,151,'+a+')';g.fillRect(snap(x),snap(y),1,1);if(a>.42){g.fillStyle='rgba(243,235,164,.08)';g.fillRect(snap(x-1),snap(y-1),3,3);}}}
+  if(c.summer>.03){
+   for(let i=0;i<Math.ceil(this.fx.flies.length*detail);i++){
+    const p=this.fx.flies[i],x=p.x+Math.sin(t*.27+p.phase)*4,y=452+p.y*.065+Math.sin(t*.42+p.phase)*3;
+    const a=c.summer*(.1+.5*Math.max(0,Math.sin(t*.85+p.phase)));
+    g.globalAlpha=a;g.fillStyle='#e0ea97';g.beginPath();g.arc(x,y,.65,0,Math.PI*2);g.fill();
+    if(a>.29){g.globalAlpha=(a-.29)*.24;g.beginPath();g.arc(x,y,1.85,0,Math.PI*2);g.fill();}
+   }
+   g.globalAlpha=1;
+  }
   if(c.flakes>.015){
    g.fillStyle='#f4f2ff';
    const gust=Math.sin(t*.23)*7+Math.sin(t*.49+2)*2;
@@ -384,8 +407,7 @@ class SeasonWorld {
     const y=(p.y+t*(2.71+6.6*d*d)+Math.sin(t*.43+p.phase)*1.05)%532-16;
     const size=d>.91?1.48:d>.66?1:.68;
     g.globalAlpha=a*(.17+.55*d*d)*Math.min(1,Math.max(0,(514-y)/16))*(.88+.12*Math.cos(p.phase+t*1.9));
-    if(d>.9){g.fillRect(x-size*.4,y-size*.25,size*.7,size*1.4);g.globalAlpha*=.55;g.fillRect(x-size*.73,y+size*.13,size*1.5,size*.61);}
-    else g.fillRect(x,y,size,size);
+    g.beginPath();g.ellipse(x,y,size*.59,size*(.65+.21*d),.28*Math.cos(p.phase+t*.54),0,Math.PI*2);g.fill();
    }
    g.globalAlpha=1;
   }
@@ -399,7 +421,7 @@ class SeasonWorld {
  world.pressKey=index===3?this.pressKey||0:0;
  world.plantRegion=index===1?(options.plantRegion||{minX:322,maxX:399}):undefined;world.ecology=new SeasonEcosystem(world,this.ecology.autumnLayers);world.footprints=[];world.time=0;world.windDistance=0;world.refresh=0;world.uiRefresh=0;world.printVersion=0;world.lastComposition='';world.lastSnow='';world.lastBench=-1;world.updateUI=()=>{};if(!options.deferCompose)world.compose();return world;
  }
- connectUI(){this.range=document.querySelector('#season-range');this.range.value=this.clock.targetIndex*100;this.label=document.querySelector('#season-weather');this.autoButton=document.querySelector('#season-auto');this.buttons=[...document.querySelectorAll('[data-season]')];const panel=document.querySelector('#season-panel');panel.addEventListener('keydown',e=>e.stopPropagation());
+ connectUI(){this.range=document.querySelector('#season-range');this.range.value=this.clock.targetIndex*100;this.label=document.querySelector('#season-weather');this.autoButton=document.querySelector('#season-auto');this.buttons=[...document.querySelectorAll('[data-season]')];const panel=document.querySelector('#season-panel');panel.addEventListener('keydown',e=>{if(e.key!=='Escape')e.stopPropagation()});
  const choose=(value,commit=true)=>{
   this.journey?.cancel();
   this.range.value=value;this.clock.select(value/100);this.updateUI();if(commit)this.onChoice?.();
@@ -438,6 +460,14 @@ class SeasonWorld {
    silence,onError,
    makeAudio:()=>{
     const a=document.createElement('audio');a.id='season-music';a.setAttribute('playsinline','');
+    // The portrait stops scene rendering but leaves the music running.
+    // Keep the song described by the card in step with the audible season.
+    const refreshCard=()=>{
+     if(this.journey.state!=='playing'||!document.getElementById('portrait')?.open)return;
+     this.journey.sync();this.trackThumb();this.updateUI();this.onChoice?.();
+    };
+    a.addEventListener('timeupdate',refreshCard);
+    a.addEventListener('seeked',refreshCard);
     a.preload='none';document.body.appendChild(a);return a;
    },
    onState:()=>{

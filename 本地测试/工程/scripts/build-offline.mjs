@@ -12,12 +12,13 @@ function includeTrack(key,src){
  if(!file.startsWith(dist+path.sep))throw Error('Audio path must stay in dist');
  const bytes=fs.readFileSync(file);
  trackBytes.set(key,bytes);
- if(!process.argv.includes('--wallpaper'))assets[key]='data:'+(audioTypes[path.extname(file).toLowerCase()]||'application/octet-stream')+';base64,'+bytes.toString('base64');
+ if(key==='lakeReports'||!process.argv.includes('--wallpaper'))assets[key]='data:'+(audioTypes[path.extname(file).toLowerCase()]||'application/octet-stream')+';base64,'+bytes.toString('base64');
 }
 includeTrack('music',html.match(/<audio\b[^>]*\bid="scene-music"[^>]*\bdata-src="([^"]*)"/)?.[1]);
 const cardAudio=html.match(/<audio\b[^>]*\bid="scene-music"[^>]*>/)?.[0]||'';
 for(const name of ['spring','summer','winter'])includeTrack(name+'Song',cardAudio.match(new RegExp('data-'+name+'="([^"]+)"'))?.[1]);
 includeTrack('seasonMusic',html.match(/<button\b[^>]*\bid="season-auto"[^>]*\bdata-src="([^"]*)"/)?.[1]);
+includeTrack('lakeReports',html.match(/<button\b[^>]*\bid="fireworks"[^>]*\bdata-sound="([^"]*)"/)?.[1]);
 // The local standalone file embeds all trusted scripts; the hosted-only policy would block them.
 const wallpaper=process.argv.includes('--wallpaper');
 const target=wallpaper?path.join(root,'verification/waterlife/wallpaper-build/资源/余晖-动态壁纸.html'):path.join(root,'余晖-离线预览.html');
@@ -28,7 +29,7 @@ const inline=n=>{
   if(file==='local-debug.js')return fs.readFileSync(path.join(root,'scripts','wallpaper-events.js'),'utf8');
   let content=fs.readFileSync(path.join(dist,file),'utf8');
   if(file==='pixel-seat.js'){
-   content=content.replace(',#local-debug-panel','').replace(/const events=SceneEvents\.bind\(\{[^]*?\n\}\);/,'const events=SceneEvents.bind({models:{walk,fish,cat:feline,rest,couple,lyrics,butterflies}});');
+   content=content.replace("||e.target.closest?.('#local-debug-panel')",'').replace(/const events=SceneEvents\.bind\(\{[^]*?\n\}\);/,'const events=SceneEvents.bind({models:{walk,fish,cat:feline,rest,couple,lyrics,butterflies}});');
   }
   return content;
  }).join('\n;\n');

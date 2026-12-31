@@ -44,6 +44,7 @@ function releaseDirection(source,cancelled=false){
  if(!cancelled&&!held&&tap?.source===source&&(tap.rising||time-tap.time<.154)&&Math.abs(walk.x-tap.x)<.75)shortStep(tap.dir);
 }
 const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches,coarse=matchMedia('(pointer:coarse)').matches;
+const portraitViewport=matchMedia('(orientation:portrait)');
 const budget=new RenderBudget(coarse?.85:1);
 const details=new SceneDetail(window.PIXEL_ASSETS?.detail||'assets/dusk-detail-plane.webp',()=>{if(loaded&&!surfaceLost)fitScene(stagePixelWidth,stagePixelHeight);});
 const snap=value=>Math.round(value*details.scale)/details.scale;
@@ -122,7 +123,7 @@ function selectCompanion(id){companionRevision++;const states=guests,chosen=stat
 $('#jj-toggle').onclick=()=>selectCompanion('jj');$('#companion-toggle').onclick=()=>selectCompanion('xue');$('#gem-toggle').onclick=()=>selectCompanion('gem');$('#mystery-toggle').onclick=()=>selectCompanion('mystery');
 function toggleLyrics(source){lyrics.toggle(source);updateCompanionButtons();if(loaded&&!surfaceLost)render();}
 $('#jj-lyrics-toggle').onclick=()=>toggleLyrics('jj');$('#lyrics-toggle').onclick=()=>toggleLyrics('xue');$('#gem-lyrics-toggle').onclick=()=>toggleLyrics('gem');updateCompanionButtons();
-function drawGem(x,ground,s){const u=82/112*s;g.drawImage(gem.image,Math.round(x-56*u),Math.round(ground-25*s-87*u),112*u,128*u);}
+function drawGem(x,ground,s,g){const u=82/112*s;g.drawImage(gem.image,Math.round(x-56*u),Math.round(ground-25*s-87*u),112*u,128*u);}
 const sceneMusic=new SceneMusic($('#scene-music'),{src:window.PIXEL_ASSETS?.music||window.AFTERGLOW_MUSIC_SRC||$('#scene-music').dataset.src||'',onState:state=>{const b=$('#song-toggle'),label=state.requested?'停止播放':'播放歌曲';commit(b,'aria-label',label);commit(b,'aria-pressed',String(state.requested));commit(b,'aria-busy',String(state.loading));commit(b,'aria-disabled',String(!state.available));commit(b.querySelector('.song-state'),'text',state.loading?'加载歌曲…':label,'text');},onError:toast});
 const songs=new SeasonSongs(sceneMusic,$('#song-toggle'),window.PIXEL_ASSETS,window.AFTERGLOW_MUSIC_SRC);
 function chooseCardSong(prepare=false){
@@ -138,11 +139,95 @@ $('#song-toggle').onclick=()=>{
 const floating=new FloatingDisplay({canvas,overlays:[$('#idle-phrase'),$('#lyric-phrase')],getLayout:()=>({width:stagePixelWidth,height:stagePixelHeight}),onChange:(active,kind)=>{commit($('#floating-view'),'aria-pressed',String(active));const btn=$('#floating-view'),label=active?'关闭悬浮展示':btn.dataset.restingLabel||'独立悬浮展示';commit(btn,'aria-label',label);btn.title=label;if(active&&kind==='video')toast('纯画面悬浮已开启。关闭后按住 Shift 再点可互动');commit(document.body,'data-floating-state',active?kind:'closed');pauseAnimation();resumeAnimation();},onBusy:busy=>$('#floating-view').disabled=busy,onPoint:(x,y)=>scenePoint(x*W,y*H,false),onKey:e=>dispatchEvent(new KeyboardEvent(e.type,{key:e.key,code:e.code,repeat:e.repeat,cancelable:true})),onBlur:clearMoveInput,onError:toast});
 function sceneHidden(){return document.hidden&&!floating.active;}
 bindSceneTools({canvas,clearMoveInput,floating,resize,loaded:()=>loaded});
+const fireworks=new LakeFireworks(reduce),showButton=$('#fireworks');
+const sfxButton=$('#show-audio');
+const reports=new LakeReports(window.PIXEL_ASSETS?.lakeReports||showButton.dataset.sound,
+ ()=>sceneMusic.requested||sceneMusic.playing||seasons?.journey?.active,()=>{
+  reports.enabled=false;syncReportButton();toast('暂时听不到烟花声，画面会继续播放');
+ });
+function syncReportButton(){
+ const on=reports.enabled,label=on?'关闭烟花声':'开启烟花声';
+ sfxButton.setAttribute('aria-pressed',String(on));sfxButton.setAttribute('aria-label',label);sfxButton.title=label;
+}
+sfxButton.addEventListener('click',()=>{
+ if(!fireworks.active||fireworks.stopping)return;
+ reports.enabled=!reports.enabled;
+ if(reports.enabled)reports.play(fireworks);else reports.stop();
+ syncReportButton();
+});
+// A show borrows landscape, without changing the selected season or advancing
+// the four-season cycle. Fullscreen and sound must be requested on the tap.
+let showViewport=null,stageGate=null;
+function enterShowViewport(){
+ if(!coarse)return;
+ stageGate={width:0,height:0,stable:0,since:0};
+ clearMoveInput();
+ if(landscapeMode)return;
+ showViewport={element:sceneFullscreenElement(),owned:ownsFullscreen,portrait:nativePortrait};
+ landscapeMode=true;
+ document.body.classList.add('landscape');
+ resize();
+ tryNativeLandscape(++viewRequest,showViewport);
+}
+// Wait for the rotated stage, including changes due to browser controls.
+// No setTimeout: a hidden tab or a suspended canvas cannot start the fuse.
+function readyForShow(ts){
+ if(!stageGate)return true;
+ const gate=stageGate;
+ if(stagePixelWidth<stagePixelHeight||stagePixelHeight<2){gate.stable=0;return false}
+ if(!gate.stable||gate.width!==stagePixelWidth||gate.height!==stagePixelHeight){
+  gate.width=stagePixelWidth;gate.height=stagePixelHeight;gate.stable=1;gate.since=ts;return false;
+ }
+ if(++gate.stable<3||ts-gate.since<135)return false;
+ stageGate=null;
+ return false; // clock starts from the following frame, excluding rotation
+}
+function restoreShowPortrait(saved){
+ if(!saved?.portrait||!saved.element||sceneFullscreenElement()!==saved.element||landscapeMode)return;
+ nativePortrait=true;
+ try{Promise.resolve(screen.orientation?.lock?.('portrait')).catch(()=>{})}catch{}
+}
+function leaveShowViewport(){
+ stageGate=null;
+ const saved=showViewport;showViewport=null;
+ if(!saved||quad)return; // four seasons now owns the landscape presentation
+ clearMoveInput();++viewRequest;
+ landscapeMode=false;document.body.classList.remove('landscape');
+ const priorFull=saved.element&&sceneFullscreenElement()===saved.element;
+ if(priorFull)ownsFullscreen=false;
+ releaseNativeLandscape();
+ if(priorFull){ownsFullscreen=saved.owned;restoreShowPortrait(saved)}
+}
+function syncFireworks(){
+ const on=fireworks.active&&!fireworks.stopping,label=on?'停止湖畔烟花':'播放湖畔烟花';
+ const framing=document.body.classList.contains('sky-show')!==fireworks.active;
+ if(!fireworks.active)leaveShowViewport();
+ document.body.classList.toggle('sky-show',fireworks.active);
+ if(!on&&document.activeElement===sfxButton)showButton.focus({preventScroll:true});
+ sfxButton.disabled=!on;
+ if(coarse)updateViewButton();
+ if(framing&&loaded&&!surfaceLost){
+  const stage=$('#stage');
+  if(stage.clientWidth!==stagePixelWidth||stage.clientHeight!==stagePixelHeight||document.body.dataset.screenLayout!==screenLayout())resize();
+ }
+ showButton.setAttribute('aria-pressed',String(on));showButton.setAttribute('aria-label',label);showButton.title=label;
+}
+showButton.addEventListener('click',()=>{
+ if(!loaded||surfaceLost||layoutChanging||portraitRequested)return;
+ if(fireworks.active&&!fireworks.stopping){fireworks.stop(true);reports.stop()}
+ else {
+  if(!fireworks.active)enterShowViewport();
+  fireworks.start();reports.play(fireworks);
+ }
+ syncFireworks();
+});
 function rand(i){let f=Math.sin(i*127.1+74.7)*43758.545;return f-Math.floor(f)}
 function loadImage(im){return new Promise((resolve,reject)=>{if(im.complete&&im.naturalWidth)return resolve();im.onload=resolve;im.onerror=reject})}
-function rotatedView(){return landscapeMode&&innerHeight>innerWidth;}
+// Use the same query as the stage transform. CSS treats a square as portrait.
+function rotatedView(){return landscapeMode&&portraitViewport.matches;}
+function screenLayout(){return landscapeMode?(rotatedView()?'landscape-css':'landscape'):'single';}
 function resize(){const stage=$('#stage'),sw=Math.max(1,stage.clientWidth||innerWidth),sh=Math.max(1,stage.clientHeight||innerHeight);fitScene(sw,sh);}
-function fitScene(sw,sh){stagePixelWidth=sw;stagePixelHeight=sh;W=Math.max(160,Math.min(2160,Math.round(H*sw/sh)));const res=loaded?details.choose(sw,sh):1;canvas.style.imageRendering=res===2&&sh*(devicePixelRatio||1)<H*res*.99?'auto':'pixelated';if(canvas.width!==W*res)canvas.width=W*res;if(canvas.height!==H*res)canvas.height=H*res;g.setTransform(res,0,0,res,0,0);viewWidth=Math.min(BG_W,W);g.imageSmoothingEnabled=false;document.body.dataset.screenLayout=landscapeMode?(rotatedView()?'landscape-css':'landscape'):'single';if(loaded&&!surfaceLost){cameraX=Math.max(viewWidth/2,Math.min(BG_W-viewWidth/2,cameraX));render();}}
+function fitScene(sw,sh){stagePixelWidth=sw;stagePixelHeight=sh;W=Math.max(160,Math.min(2160,Math.round(H*sw/sh)));const res=loaded?details.choose(sw,sh):1;canvas.style.imageRendering='auto';if(canvas.width!==W*res)canvas.width=W*res;if(canvas.height!==H*res)canvas.height=H*res;g.setTransform(res,0,0,res,0,0);viewWidth=Math.min(BG_W,W);g.imageSmoothingEnabled=true;document.body.dataset.screenLayout=screenLayout();if(loaded&&!surfaceLost){cameraX=Math.max(viewWidth/2,Math.min(BG_W-viewWidth/2,cameraX));render();}}
 function releaseNativeLandscape(){if(ownsOrientation){ownsOrientation=false;try{screen.orientation?.unlock?.();}catch{}}if(ownsFullscreen){ownsFullscreen=false;if(sceneFullscreenElement())return leaveSceneFullscreen().catch(()=>{});}return Promise.resolve();}
 let lake=null;
 const restingHeads=[];
@@ -170,19 +255,45 @@ function natureView(){
 const reeds=Array.from({length:12},(_,i)=>({x:rand(i+900)*BG_W,y:521+rand(i+411)*18,h:5+rand(i+21)*9}));
 const nextPaint=()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
 async function endLandscape(){if(layoutChanging)return;layoutChanging=true;portraitRequested=false;clearMoveInput();const button=$('#four-view');button.disabled=true;
- cover.width=innerWidth;cover.height=innerHeight;const ctx=cover.getContext('2d');ctx.imageSmoothingEnabled=false;if(rotatedView()){ctx.translate(cover.width,0);ctx.rotate(Math.PI/2);ctx.drawImage(canvas,0,0,cover.height,cover.width);}else ctx.drawImage(canvas,0,0,cover.width,cover.height);cover.style.transition='none';cover.style.display='block';cover.style.opacity='1';document.body.dataset.layoutTransition='covered';
+ cover.width=innerWidth;cover.height=innerHeight;const ctx=cover.getContext('2d');ctx.imageSmoothingEnabled=true;if(rotatedView()){ctx.translate(cover.width,0);ctx.rotate(Math.PI/2);ctx.drawImage(canvas,0,0,cover.height,cover.width);}else ctx.drawImage(canvas,0,0,cover.width,cover.height);cover.style.transition='none';cover.style.display='block';cover.style.opacity='1';document.body.dataset.layoutTransition='covered';
  await nextPaint();landscapeMode=false;document.body.classList.remove('landscape');await Promise.race([releaseNativeLandscape(),new Promise(r=>setTimeout(r,350))]);resize();await nextPaint();cover.style.transition='opacity '+(reduce?120:280)+'ms ease';cover.style.opacity='0';await new Promise(r=>setTimeout(r,reduce?140:320));cover.style.display='none';cover.width=cover.height=1;layoutChanging=false;button.disabled=false;document.body.dataset.layoutTransition='idle';updateViewButton();
 }
-function tryNativeLandscape(ticket){
- if(!coarse||innerHeight<=innerWidth)return;
+// A prefixed request can return void before the browser actually enters.
+// Keep the original user activation and wait only on that legacy path.
+let pendingFullscreen=null;
+function requestSceneFullscreen(request,options){
+ if(pendingFullscreen)return pendingFullscreen;
+ const root=document.documentElement;
+ const result=options?request.call(root,options):request.call(root);
+ if(result?.then||sceneFullscreenElement()===root)return Promise.resolve(result);
+ pendingFullscreen=new Promise((resolve,reject)=>{
+  const events=['fullscreenchange','webkitfullscreenchange','fullscreenerror','webkitfullscreenerror'];
+  const finish=()=>{
+   clearTimeout(timeout);
+   for(const event of events)document.removeEventListener(event,finish);
+   pendingFullscreen=null;
+   if(sceneFullscreenElement()===root)resolve();else reject(new Error('Fullscreen unavailable'));
+  };
+  const timeout=setTimeout(finish,4000);
+  for(const event of events)document.addEventListener(event,finish);
+ });
+ return pendingFullscreen;
+}
+function tryNativeLandscape(ticket,borrowed=null){
+ if(!coarse||(!borrowed&&!portraitViewport.matches))return;
  const active=sceneFullscreenElement(),request=sceneRequestMethod();
  if(!active&&typeof request!=='function')return;
- try{Promise.resolve(active?undefined:request.call(document.documentElement)).then(async()=>{
+ try{(active?Promise.resolve():requestSceneFullscreen(request)).then(async()=>{
+  if(!landscapeMode||portraitRequested){
+   if(!active&&sceneFullscreenElement()===document.documentElement)leaveSceneFullscreen().catch(()=>{});
+   return;
+  }
   if(sceneFullscreenElement()===document.documentElement)ownsFullscreen=true;
-  if(!landscapeMode||portraitRequested){releaseNativeLandscape();return;}
   try{if(typeof screen.orientation?.lock==='function'){
    await screen.orientation.lock('landscape');
-   if(!landscapeMode||portraitRequested)screen.orientation?.unlock?.();
+   if(!landscapeMode||portraitRequested){
+    screen.orientation?.unlock?.();restoreShowPortrait(borrowed);
+   }
    else{ownsOrientation=true;nativePortrait=false;}
   }}catch{}
   if(landscapeMode&&!layoutChanging)resize();
@@ -223,9 +334,9 @@ for(const side of [-1,1]){pixelRect(ctx,side<0?-50:46,-30,4,15,'#473545');pixelR
 ctx.restore();}
 function prepareBenchLayers(){
  const c=SceneSurface.watch(document.createElement('canvas'));c.width=128;c.height=64;
- const q=c.getContext('2d');q.imageSmoothingEnabled=false;paintChairFront(64,56,1,q);benchLayers[0]=c;
+ const q=c.getContext('2d',{willReadFrequently:true});q.imageSmoothingEnabled=false;paintChairFront(64,56,1,q);benchLayers[0]=c;
 }
-function chairFront(x,y,s){g.drawImage(benchLayers[0],x-64*s,y-56*s,128*s,64*s)}
+function chairFront(x,y,s,g){g.drawImage(benchLayers[0],x-64*s,y-56*s,128*s,64*s)}
 const petButton=$('#pet-cat');
 let petGoal=null;
 function nearCat(){
@@ -271,12 +382,22 @@ function girlPose(atSeat){
  return walk.movingPose?PixelPose.walk(walk):pixelRig.stance;
 }
 
-function drawCat(ax,ground,scale){
+function positionCatTarget(x,y,scale){
+ const target=$('#cat-interact');
+ // Cat coordinates are in the unrotated world. Never leave a keyboard
+ // stop beyond the camera, even when a leap takes the sprite offstage.
+ const visible=x>=-9*scale&&x<=W+9*scale&&y>0&&y<H+20*scale;
+ commit(target,'visibility',visible?'':'hidden','style');
+ if(!visible)return;
+ // The transparent 44px hit area can straddle the last visible whisker.
+ commit(target,'left','clamp(22px,'+(x/W*100).toFixed(2)+'%,100% - 22px)','style');
+ commit(target,'top','clamp(44px,'+(y/H*100).toFixed(2)+'%,100%)','style');
+}
+function drawCat(ax,ground,scale,g){
  if(rest.visit){
   const q=rest.visit.lap,depth=LapDuet.contact(rest.bend).depth;
-  const target=$('#cat-interact'),[cx,cy]=LapDuet.position(rest.visit,rest.bend);
-  commit(target,'left',((ax+(walk.x-walk.bench+(cx-112)*75/224)*scale)/W*100).toFixed(2)+'%','style');
-  commit(target,'top',((ground+((cy-244)*75/224+2+depth)*scale)/H*100).toFixed(2)+'%','style');
+  const [cx,cy]=LapDuet.position(rest.visit,rest.bend);
+  positionCatTarget(ax+(walk.x-walk.bench+(cx-112)*75/224)*scale,ground+((cy-244)*75/224+2+depth)*scale,scale);
   commit(document.body,'data-cat-action',q===1?rest.visit.leaving?'lap-return':rest.visit.restLeft?'lap-rest':['nuzzle','lift','paw-touch','lap-nap','cuddle','chin'][rest.visit.style]:q>0?'lap-jump':'watch');
   commit(document.body,'data-cat-surface',q===1?'lap':q>0?'air':'ground');
   commit($('#cat-status'),'text',q===1?(rest.visit.leaving?'轻轻放下':rest.visit.restLeft?'在膝头歇一会':LapDuet.names[rest.visit.style]):q>0?'小猫轻轻跳起':'小猫望着她','text');
@@ -287,7 +408,7 @@ const airborne=feline.action==='pounce'||feline.action==='jump-up'||feline.actio
 g.save();g.translate(snap(xx),snap(yy));if(pose.flip)g.scale(-1,1);
 if(pose.atlas==='action')drawSprite(g,catActionFrames[pose.pose],Math.round(-224*unit),Math.round(-160*unit),448*unit,176*unit);else drawSprite(g,catFrames[pose.pose],Math.round(-64*unit),Math.round(-120*unit),128*unit,128*unit);g.restore();
 commit(document.body,'data-cat-pose',pose.atlas+':'+pose.pose);commit(document.body,'data-cat-action',feline.action);commit(document.body,'data-cat-surface',feline.surface);commit($('#cat-status'),'text','小猫正在'+feline.label+(feline.surface==='bench'&&feline.state==='rest'?'，停留在长凳右侧':''),'text');
-const target=$('#cat-interact');commit(target,'left',(xx/W*100).toFixed(2)+'%','style');commit(target,'top',((yy+3*scale)/H*100).toFixed(2)+'%','style');}
+positionCatTarget(xx,yy+3*scale,scale);}
 
 const pathMark=$('#path-mark');let destinationMark=null;
 function showDestination(target){
@@ -303,7 +424,7 @@ function paintDestination(ox,ground,s){
  commit(pathMark,'left',(x/W*100).toFixed(2)+'%','style');
  commit(pathMark,'top',(ground/H*100).toFixed(2)+'%','style');
 }
-function renderScene(){if(!loaded)return;const projection=new SceneProjection(W,H,cameraX),{s,ox,oy}=projection,drawW=BG_W*s,drawH=BG_H*s;const hd=details.scale>1?details.plane:null,dx=snap(ox),dy=snap(oy);g.drawImage(seasons.canvas,dx,dy,drawW,drawH);if(hd)g.drawImage(hd,dx,dy,drawW,drawH);if(oy>0)g.drawImage(seasons.canvas,0,0,BG_W,343,0,0,drawW,oy+343*s);
+function renderScene(){if(!loaded)return;const projection=new SceneProjection(W,H,cameraX),{s,ox,oy}=projection,drawW=BG_W*s,drawH=BG_H*s;const hd=details.scale>1?details.plane:null,dx=snap(ox),dy=snap(oy);g.imageSmoothingEnabled=true;g.drawImage(seasons.canvas,dx,dy,drawW,drawH);if(hd)g.drawImage(hd,dx,dy,drawW,drawH);if(oy>0)g.drawImage(seasons.canvas,0,0,BG_W,343,0,0,drawW,oy+343*s);
 if(!reduce){if(!lake)lake=new LakeSurface();lake.draw(g,seasons,hd,dx,dy,s,time,W);}
 
 const shoreView={ox:dx,oy:dy,s,W,H,lake,time};
@@ -311,6 +432,8 @@ seasons.drawKoi(g,shoreView);
 if(waterTouch.points.length)waterTouch.draw(g,shoreView);
 seasons.flowerTops(g,shoreView);
 fish.draw(g,{ox,oy,s,resolution:details.scale});
+// Keep fish under the reflected light and tint moving petals with the ground.
+if(fireworks.active)fireworks.sky(g,shoreView,seasons,landscape);
 if(butterflies.visitors.length)butterflies.drawVisitors(g,{ox,oy,s});
 if(butterflies.flock.length)butterflies.draw(g,{ox,oy,s,resolution:details.scale},true);commit(document.body,'data-fish-active',String(!!fish.active));const ground=oy+BG_H*.928*s,ax=ox+walk.bench*s,sx=ox+walk.x*s;
 pixelRig.winter=Math.round((quadDrawing?panorama.sample(walk.x).snow:seasons.clock.snow)*14)/14;
@@ -321,14 +444,20 @@ const profile=rest.visit&&LapDuet.pose(rest.visit,rest.bend)===0;
 const pose=profile?PixelPose.walk(walk):girlPose(atSeat);
 const figure=rest.visit&&!profile?LapDuet.draw(rest.visit,rest.bend,visitArt,seasons,walk.x):pixelRig.raster(pose);
 const contact=rest.visit?LapDuet.contact(rest.bend):null,feet=snap(ground+(contact?.depth||0)*s);
-if(ax>=-68*s&&ax<W+68*s)pixelRig.sunShade?.drawBench(g,ax,snap(ground),s,walk.bench,LakeSurface.sunX,seasons);
-pixelRig.sunShade?.draw(g,snap(sx),feet,s,pixelRig,figure,pose,walk.x,LakeSurface.sunX,seasons,contact);
+if(ax>=-68*s&&ax<W+68*s)pixelRig.sunShade?.drawBench(g,ax,snap(ground),s,walk.bench,fireworks.active?fireworks.shadowX(walk.bench,LakeSurface.sunX):LakeSurface.sunX,seasons);
+pixelRig.sunShade?.draw(g,snap(sx),feet,s,pixelRig,figure,pose,walk.x,fireworks.active?fireworks.shadowX(walk.x,LakeSurface.sunX):LakeSurface.sunX,seasons,contact);
 if(contact&&rest.visit.lap<1){
  const v=rest.visit,q=v.lap,opacity=(1-q)*.27;
  g.fillStyle='rgba(48,30,51,'+opacity+')';g.beginPath();
  g.ellipse(snap(sx+v.offset*75/224*s),snap(ground-2*s),(10-5*q)*s,1.35*s,0,0,Math.PI*2);g.fill();
 }
-couple.draw(g,{ox,oy,s});mysteryPose.embrace=0;mysteryPose.lean=partnerPose.lean-.055*seatedLean.amount;if(jj.visible&&jj.ready&&jj.rig)jj.rig.draw(g,ox+walk.futureSeat*s,ground,partnerHeight*s,partnerPose);if(companion.visible&&companion.ready&&companion.rig)companion.rig.draw(g,ox+walk.futureSeat*s,ground,partnerHeight*s,partnerPose);if(gem.visible&&gem.ready)drawGem(ox+walk.futureSeat*s,ground,s);commit(document.body,'data-companion-visible',String(occupiedRightSeat()));commit(document.body,'data-companion-id',mystery.visible&&mystery.ready?'mystery':jj.visible&&jj.ready?'jj':gem.visible&&gem.ready?'gem':companion.visible&&companion.ready?'xue':'');commit(document.body,'data-companion-seat-x',occupiedRightSeat()?String(mystery.visible&&mystery.ready?mysterySeat:walk.futureSeat):'');commit(document.body,'data-head-lean',seatedLean.amount.toFixed(3));
+couple.draw(g,{ox,oy,s});
+const catX=ax+(feline?.x||0)*s;
+const actorCtx=fireworks.active?fireworks.beginForeground(g,ground,s,details.scale,
+ Math.min(sx-56*s,ax-75*s,catX-48*s),Math.max(sx+56*s,ax+94*s,catX+48*s)):g;
+{
+const g=actorCtx;
+mysteryPose.embrace=0;mysteryPose.lean=partnerPose.lean-.055*seatedLean.amount;if(jj.visible&&jj.ready&&jj.rig)jj.rig.draw(g,ox+walk.futureSeat*s,ground,partnerHeight*s,partnerPose);if(companion.visible&&companion.ready&&companion.rig)companion.rig.draw(g,ox+walk.futureSeat*s,ground,partnerHeight*s,partnerPose);if(gem.visible&&gem.ready)drawGem(ox+walk.futureSeat*s,ground,s,g);commit(document.body,'data-companion-visible',String(occupiedRightSeat()));commit(document.body,'data-companion-id',mystery.visible&&mystery.ready?'mystery':jj.visible&&jj.ready?'jj':gem.visible&&gem.ready?'gem':companion.visible&&companion.ready?'xue':'');commit(document.body,'data-companion-seat-x',occupiedRightSeat()?String(mystery.visible&&mystery.ready?mysterySeat:walk.futureSeat):'');commit(document.body,'data-head-lean',seatedLean.amount.toFixed(3));
 // Pass in front of guests but behind the rail. A partner on the right
 // shares the shoulder line only after the walker has reached her seat.
 paintDestination(ox,ground,s);
@@ -344,7 +473,9 @@ if(rest.visit){
  if(!profile)pixelRig.draw(g,snap(sx),feet,75*s,pose,figure);
  LapDuet.drawCat(g,rest.visit,rest.bend,snap(sx),feet,s,catFrames,catActionFrames);g.restore();
 }else if(!atSeat||!walk.onAxis)pixelRig.draw(g,snap(sx),snap(ground),75*s,pose,figure);
-chairFront(ax,ground,s);couple.drawTie(g,{ox,oy,s});seasons.benchSnow(g,ax,ground,s,walk.sit,benchPartnerOffset());drawCat(ax,ground-2*s,s);
+chairFront(ax,ground,s,g);couple.drawTie(g,{ox,oy,s});seasons.benchSnow(g,ax,ground,s,walk.sit,benchPartnerOffset());drawCat(ax,ground-2*s,s,g);
+}
+if(fireworks.active)fireworks.finishForeground(g);
 butterflies.draw(g,{ox,oy,s,resolution:details.scale});
 commit(document.body,'data-butterflies',String(butterflies.flock.length+butterflies.visitors.length));
 commit(document.body,'data-wing-perched',String(butterflies.flock.some(b=>b.state==='rest'||b.state==='rail')));
@@ -405,13 +536,22 @@ function setQuad(next){if(!loaded||next===quad)return;const enteringLandscape=ne
  if(quad&&!quadWorlds){const v=new SceneProjection(W,H,cameraX),center=v.left+v.visibleWidth*.375,plantRegion={minX:center-v.visibleWidth*.015,maxX:center+v.visibleWidth*.015,spreadX:Math.min(42,v.visibleWidth*.085)};quadWorlds=[0,1,2,3].map(i=>seasons.fork(i,{plantRegion,deferCompose:true}));panorama=new SeasonPanorama(quadWorlds);panorama.dock=walk.bench;}
  if(enteringLandscape){pendingReveal=true;reveal.set(false);tryNativeLandscape(ticket);requestAnimationFrame(()=>{if(ticket===viewRequest&&quad)requestAnimationFrame(()=>{if(ticket===viewRequest&&quad){pendingReveal=false;reveal.set(true);}});});}else{pendingReveal=false;reveal.set(quad);}$('#season-panel').inert=quad||quiet;$('#season-panel').setAttribute('aria-hidden',String(quad||quiet));document.body.classList.toggle('quad',quad);document.body.dataset.view=quad?'four-seasons':'single';updateViewButton();canvas.setAttribute('aria-label',quad?'可自由漫步的四季湖岸，从左到右春夏秋冬，方向键、两侧按钮或点击小路移动。':'二维像素黄昏河岸，方向键漫步，走近长凳坐下，移动起身。');canvas.focus();
 }
-function updateViewButton(){const b=$('#four-view'),label=coarse?(quad?'收起四季，保留横屏':landscapeMode?'返回竖屏':'横屏展开四季'):quad?'慢慢收起四季':'展开四季同屏';b.setAttribute('aria-pressed',String(quad));b.setAttribute('aria-label',label);b.title=label;document.body.dataset.mobileView=coarse?mobileView.state:'desktop';}
-function advanceView(){if(!loaded||layoutChanging||portraitRequested)return;if(!coarse){setQuad(!quad);return;}const state=mobileView.next();if(state==='four-seasons')setQuad(true);else if(state==='landscape-single')setQuad(false);else{portraitRequested=true;updateViewButton();if(reveal.value===0)endLandscape();}}
+function updateViewButton(){const b=$('#four-view'),label=coarse?(quad?'收起四季，保留横屏':landscapeMode?(fireworks.active?'展开四季同屏':'返回竖屏'):'横屏展开四季'):quad?'慢慢收起四季':'展开四季同屏';b.setAttribute('aria-pressed',String(quad));b.setAttribute('aria-label',label);b.title=label;document.body.dataset.mobileView=coarse?(showViewport&&!quad?'landscape-single':mobileView.state):'desktop';}
+function advanceView(){if(!loaded||layoutChanging||portraitRequested)return;if(!coarse){setQuad(!quad);return;}if(fireworks.active){
+ // During the show the view button switches single/four, never portrait.
+ mobileView.state=quad?(showViewport?'portrait':'landscape-single'):'four-seasons';
+ setQuad(!quad);return;
+}const state=mobileView.next();if(state==='four-seasons')setQuad(true);else if(state==='landscape-single')setQuad(false);else{portraitRequested=true;updateViewButton();if(reveal.value===0)endLandscape();}}
 $('#four-view').onclick=advanceView;updateViewButton();
 function updateAuto(){$('#play').title=walk.auto?'暂停漫步':'自动漫步';$('#play').setAttribute('aria-pressed',String(walk.auto));$('#play').setAttribute('aria-label',walk.auto?'暂停漫步':'自动漫步');$('#play-path').setAttribute('d',walk.auto?'M9 5v14M16 5v14':'m9 5 9 7-9 7Z')}
 function tick(ts){animationRequest=0;
  if(!Number.isFinite(ts)||ts<0){last=0;resumeAnimation();return;}
- if(ts<last)last=ts;if(sceneHidden()||frozen||pageAway||surfaceLost||$('#portrait').open)return;const begun=performance.now(),dt=last?Math.max(0,Math.min((ts-last)/1000,.5)):0;last=ts;time+=dt;if(loaded){const dir=held;events.prepare();followCat();events.stepLyrics(dt);const visitBefore=rest.visit,orientFirst=rest.action&&!rest.visit&&!rest.recovering&&!walk.onAxis&&rest.time===0;if(orientFirst)walk.faceLake(dt);
+ if(ts<last)last=ts;if(sceneHidden()||frozen||pageAway||surfaceLost||$('#portrait').open)return;const begun=performance.now(),dt=last?Math.max(0,Math.min((ts-last)/1000,.5)):0;last=ts;time+=dt;if(loaded){if(fireworks.active){
+ if(fireworks.stopping||readyForShow(ts)){
+  if(fireworks.step(dt,cameraX)){if(reports.active)reports.stop();syncFireworks()}
+  else reports.tick(fireworks);
+ }
+}const dir=held;events.prepare();followCat();events.stepLyrics(dt);const visitBefore=rest.visit,orientFirst=rest.action&&!rest.visit&&!rest.recovering&&!walk.onAxis&&rest.time===0;if(orientFirst)walk.faceLake(dt);
  // A slow presentation must not fast-forward through the kitten's landing
  // or skip a weight shift. Keep wall time for the rest of the scene.
  const poseDt=visitBefore?Math.min(dt,1/24):dt;
@@ -458,9 +598,14 @@ for(const [id,dir] of [['left',-1],['right',1]]){
 }
 addEventListener('keydown',e=>{
  if(!loaded||surfaceLost||layoutChanging||e.defaultPrevented||e.isComposing||e.altKey||e.metaKey||e.ctrlKey)return;
- if($('#desktop-guide').open||(e.key===' '&&e.target.closest?.('button'))||e.target.closest?.('#season-panel,#local-debug-panel')||$('#portrait').open)return;
- if(e.key==='Escape'&&quiet){setQuiet(false);return;}
- if(e.key==='Escape'&&(quad||landscapeMode||reveal.value>0)){if(coarse)advanceView();else setQuad(false);return;}const key=e.key.toLowerCase();if(['arrowleft','arrowright','a','d',' '].includes(key)){e.preventDefault();if(key===' '){if(!e.repeat)toggleWalk()}else if(!e.repeat)pressDirection(key,key==='arrowright'||key==='d'?1:-1);}});
+ if($('#desktop-guide').open||(e.key===' '&&e.target.closest?.('button'))||e.target.closest?.('#local-debug-panel')||$('#portrait').open)return;
+ if(e.key==='Escape'){
+  if(e.repeat)return;
+  if(quiet){setQuiet(false);return}
+  if(fireworks.active){if(!fireworks.stopping)showButton.click();return}
+ }
+ if(e.target.closest?.('#season-panel'))return;
+  if(e.key==='Escape'&&(quad||landscapeMode||reveal.value>0)){if(coarse)advanceView();else setQuad(false);return;}const key=e.key.toLowerCase();if(['arrowleft','arrowright','a','d',' '].includes(key)){e.preventDefault();if(key===' '){if(!e.repeat)toggleWalk()}else if(!e.repeat)pressDirection(key,key==='arrowright'||key==='d'?1:-1);}});
 addEventListener('keyup',e=>releaseDirection(e.key.toLowerCase()));addEventListener('blur',()=>{clearMoveInput()});let lastViewW=innerWidth,lastViewH=innerHeight;addEventListener('resize',()=>{const w=innerWidth,h=innerHeight;if((w>h)!==(lastViewW>lastViewH)){clearMoveInput();}lastViewW=w;lastViewH=h;});
 function seatCommand(keepFocus=true){
  if(!loaded||layoutChanging||surfaceLost)return;
@@ -524,7 +669,7 @@ const faceCard=$('#portrait-canvas');
 document.querySelector('.primary-character .character-name').onclick=()=>faceCard.click();
 faceCard.onclick=()=>{portraitClose=!portraitClose;portrait();};
 faceCard.onkeydown=e=>{if(e.key===' '||e.key==='Enter'){e.preventDefault();if(!e.repeat)faceCard.click();}};
-$('#detail').onclick=()=>{if(!loaded)return;chooseCardSong();walk.setAuto(false);clearMoveInput();updateAuto();portraitBack=false;portraitClose=false;portrait();partnerPreview.reset();gemPreview.reset();jjPreview.reset();ensureMysteryPreview();$('#portrait').showModal()};$('#turn').onclick=()=>{portraitBack=!portraitBack;portraitClose=false;portrait()};$('#close').onclick=()=>{$('#portrait').close();resumeAnimation();};$('#portrait').addEventListener('close',()=>resumeAnimation());$('#portrait').onclick=e=>{if(e.target===$('#portrait')){const r=e.target.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom){e.target.close();resumeAnimation();}}};
+$('#detail').onclick=()=>{if(!loaded)return;chooseCardSong();walk.setAuto(false);clearMoveInput();updateAuto();portraitBack=false;portraitClose=false;portrait();partnerPreview.reset();gemPreview.reset();jjPreview.reset();ensureMysteryPreview();reports.pause();$('#portrait').showModal()};$('#turn').onclick=()=>{portraitBack=!portraitBack;portraitClose=false;portrait()};$('#close').onclick=()=>{$('#portrait').close();resumeAnimation();};$('#portrait').addEventListener('close',()=>resumeAnimation());$('#portrait').onclick=e=>{if(e.target===$('#portrait')){const r=e.target.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom){e.target.close();resumeAnimation();}}};
 let tt;function toast(text){$('#toast').textContent=text;$('#toast').classList.add('show');clearTimeout(tt);tt=setTimeout(()=>$('#toast').classList.remove('show'),2200)}
 const photoButton=$('#photo');
 photoButton.onclick=()=>{
@@ -539,7 +684,7 @@ photoButton.onclick=()=>{
   let shot=canvas;
   if(canvas.width!==W*2||canvas.height!==H*2){
    shot=document.createElement('canvas');shot.width=W*2;shot.height=H*2;
-   const p=shot.getContext('2d');p.imageSmoothingEnabled=false;
+   const p=shot.getContext('2d');p.imageSmoothingEnabled=true;p.imageSmoothingQuality='high';
    p.drawImage(canvas,0,0,shot.width,shot.height);
   }
   shot.toBlob(blob=>{
@@ -554,7 +699,7 @@ photoButton.onclick=()=>{
  }catch{failed();}
 };
 let nativePortrait=false,fullscreenBusy=false;
-async function nativeFullscreen(portrait=false){if(fullscreenBusy)return;fullscreenBusy=true;const ticket=viewRequest;try{if(sceneFullscreenElement()){await leaveSceneFullscreen();return;}const request=sceneRequestMethod();if(!request){toast('此浏览器不支持页面全屏，可添加到主屏幕打开');return;}await request.call(document.documentElement,{navigationUI:'hide'});ownsFullscreen=!!sceneFullscreenElement();if(ticket!==viewRequest&&!landscapeMode){await leaveSceneFullscreen();return;}let target=landscapeMode?'landscape':portrait?'portrait':null;for(let attempt=0;target&&attempt<2;attempt++){try{await screen.orientation?.lock?.(target);}catch{break;}const desired=sceneFullscreenElement()?(landscapeMode?'landscape':portrait&&ticket===viewRequest?'portrait':null):null;if(target===desired){nativePortrait=target==='portrait';if(target==='landscape'){ownsFullscreen=true;ownsOrientation=true;}break;}try{screen.orientation?.unlock?.();}catch{}target=desired;}if(landscapeMode)ownsFullscreen=true;}catch{toast('当前浏览器未允许全屏，可添加到主屏幕打开');}finally{fullscreenBusy=false;resize();}}
+async function nativeFullscreen(portrait=false){if(fullscreenBusy)return;fullscreenBusy=true;const ticket=viewRequest;try{if(sceneFullscreenElement()){await leaveSceneFullscreen();return;}const request=sceneRequestMethod();if(!request){toast('此浏览器不支持页面全屏，可添加到主屏幕打开');return;}await requestSceneFullscreen(request,{navigationUI:'hide'});ownsFullscreen=!!sceneFullscreenElement();if(ticket!==viewRequest&&!landscapeMode){await leaveSceneFullscreen();return;}let target=landscapeMode?'landscape':portrait?'portrait':null;for(let attempt=0;target&&attempt<2;attempt++){try{await screen.orientation?.lock?.(target);}catch{break;}const desired=sceneFullscreenElement()?(landscapeMode?'landscape':portrait&&ticket===viewRequest?'portrait':null):null;if(target===desired){nativePortrait=target==='portrait';if(target==='landscape'){ownsFullscreen=true;ownsOrientation=true;}break;}try{screen.orientation?.unlock?.();}catch{}target=desired;}if(landscapeMode)ownsFullscreen=true;}catch{toast('当前浏览器未允许全屏，可添加到主屏幕打开');}finally{fullscreenBusy=false;resize();}}
 $('#fullscreen').onclick=()=>nativeFullscreen(coarse&&!landscapeMode);$('#portrait-fullscreen').onclick=()=>nativeFullscreen(true);
 function noteFullscreen(){
  const active=!!sceneFullscreenElement();
@@ -572,8 +717,8 @@ function noteFullscreen(){
 }
 document.addEventListener('fullscreenchange',noteFullscreen);
 document.addEventListener('webkitfullscreenchange',noteFullscreen);
-$('#hint').textContent=coarse?'按住两侧漫步 · 走近椅子坐下 · 移动起身':'← → 漫步 · 走近椅子坐下 · 移动起身';setTimeout(()=>$('#hint').classList.add('fade'),11000);addEventListener('resize',resize);function pauseAnimation(){clearMoveInput();floating.cancelFrame(animationRequest);animationRequest=0;document.body.dataset.sceneState=surfaceLost?'restoring':'paused';}
-function resumeAnimation(remeasure=false){if(!loaded||sceneHidden()||frozen||pageAway||$('#portrait').open)return;if(surfaceLost){scheduleRecovery();return;}last=performance.now();if(remeasure)resize();document.body.dataset.sceneState='ready';if(!animationRequest)animationRequest=floating.requestFrame(tick);}
+$('#hint').textContent=coarse?'按住两侧漫步 · 走近椅子坐下 · 移动起身':'← → 漫步 · 走近椅子坐下 · 移动起身';setTimeout(()=>$('#hint').classList.add('fade'),11000);addEventListener('resize',resize);function pauseAnimation(){reports.pause();clearMoveInput();floating.cancelFrame(animationRequest);animationRequest=0;document.body.dataset.sceneState=surfaceLost?'restoring':'paused';}
+function resumeAnimation(remeasure=false){if(!loaded||sceneHidden()||frozen||pageAway||$('#portrait').open)return;if(surfaceLost){scheduleRecovery();return;}reports.resume();last=performance.now();if(remeasure)resize();document.body.dataset.sceneState='ready';if(!animationRequest)animationRequest=floating.requestFrame(tick);}
 let lossTimer=0;
 function reportSurfaceFailure(){
  document.body.dataset.sceneState='error';
@@ -590,7 +735,7 @@ function failedSurface(){
  if(++recoverAttempts<3)scheduleRecovery(450);
  else reportSurfaceFailure();
 }
-function restoreScene(){clearTimeout(lossTimer);if(!loaded||sceneHidden()||frozen||pageAway)return;pauseAnimation();surfaceLost=true;document.body.dataset.sceneState='restoring';if(g.isContextLost?.()){failedSurface();return;}try{SceneSurface.generation++;SceneSurface.watch(canvas);details.restore();lake?.reset();landscape=SceneSurface.watch(document.createElement('canvas'));lg=landscape.getContext('2d');landscape.width=BG_W;landscape.height=BG_H;lg.imageSmoothingEnabled=false;lg.drawImage(bg,0,0,BG_W,BG_H);seasons.restoreGraphics(landscape);if(quadWorlds){for(const world of quadWorlds)world.restoreGraphics(null,seasons);panorama=new SeasonPanorama(quadWorlds);panorama.dock=walk.bench;}if(catReady){hydrateAtlas(cat,4,2,128,128,catFrames);hydrateAtlas(catActions,4,4,448,176,catActionFrames);}prepareActor();for(const state of Object.values(guests))if(state.ready)rebuildGuest(state);surfaceLost=false;recoverAttempts=0;lastRecoveryAt=performance.now();$('#error').style.display='none';if($('#portrait').open){portrait();ensurePartnerPreview();ensureGemPreview();ensureJjPreview();ensureMysteryPreview();resize();document.body.dataset.sceneState='ready';}else resumeAnimation(true);}catch{failedSurface();}}
+function restoreScene(){clearTimeout(lossTimer);if(!loaded||sceneHidden()||frozen||pageAway)return;pauseAnimation();surfaceLost=true;document.body.dataset.sceneState='restoring';if(g.isContextLost?.()){failedSurface();return;}try{SceneSurface.generation++;SceneSurface.watch(canvas);details.restore();lake?.reset();fireworks.resetSurfaces();landscape=SceneSurface.watch(document.createElement('canvas'));lg=landscape.getContext('2d');landscape.width=BG_W;landscape.height=BG_H;lg.imageSmoothingEnabled=false;lg.drawImage(bg,0,0,BG_W,BG_H);seasons.restoreGraphics(landscape);if(quadWorlds){for(const world of quadWorlds)world.restoreGraphics(null,seasons);panorama=new SeasonPanorama(quadWorlds);panorama.dock=walk.bench;}if(catReady){hydrateAtlas(cat,4,2,128,128,catFrames);hydrateAtlas(catActions,4,4,448,176,catActionFrames);}prepareActor();for(const state of Object.values(guests))if(state.ready)rebuildGuest(state);surfaceLost=false;recoverAttempts=0;lastRecoveryAt=performance.now();$('#error').style.display='none';if($('#portrait').open){portrait();ensurePartnerPreview();ensureGemPreview();ensureJjPreview();ensureMysteryPreview();resize();document.body.dataset.sceneState='ready';}else resumeAnimation(true);}catch{failedSurface();}}
 function scheduleRecovery(delay=80){if(recoverTimer||!loaded||sceneHidden()||frozen||pageAway)return;recoverTimer=setTimeout(()=>{recoverTimer=0;restoreScene();},delay);}
 addEventListener('afterglow-surface-lost',()=>{
  surfaceLost=true;pauseAnimation();clearTimeout(lossTimer);
@@ -640,6 +785,35 @@ const events=SceneEvents.bind({
  partner:async id=>{const states=guests;if(id==='none'){companionRevision++;for(const state of Object.values(states))state.visible=false;couple.lastPresent=false;lyrics.accompany(null);}else{if(!states[id])throw Error('未知伙伴');if(!states[id].visible)selectCompanion(id);const revision=companionRevision;await ensureGuest(id);if(revision!==companionRevision||!states[id].visible)return false;if(!states[id].ready)throw Error('伙伴暂时未能加载，请再试一次');}updateCompanionButtons();render();return true;},
  refresh:()=>{updateCompanionButtons();if(loaded&&!surfaceLost)render();}
 });
+// A rotated native range accepts the first tap but can discard vertical
+// movement. Map only touch drags in that layout. Keep keyboard, mouse and
+// unrotated ranges native, and use each control's existing input handlers.
+for(const range of document.querySelectorAll('#stage input[type=range]')){
+ let pointer=null,initial;
+ const update=e=>{
+  if(e.pointerId!==pointer||!rotatedView())return;
+  const rect=range.getBoundingClientRect(),thumb=range.id==='season-range'?11:16;
+  const fraction=(e.clientY-rect.top-thumb/2)/Math.max(1,rect.height-thumb);
+  const previous=range.value,low=Number(range.min);
+  range.value=low+Math.max(0,Math.min(1,fraction))*(Number(range.max)-low);
+  if(range.value!==previous)range.dispatchEvent(new Event('input',{bubbles:true}));
+ };
+ range.addEventListener('pointerdown',e=>{
+  if(!e.isPrimary||e.pointerType!=='touch'||!rotatedView())return;
+  pointer=e.pointerId;initial=range.value;
+  range.setPointerCapture(pointer);update(e);
+ });
+ range.addEventListener('touchstart',e=>{
+  if(pointer!==null&&e.cancelable)e.preventDefault();
+ },{passive:false});
+ range.addEventListener('pointermove',update);
+ const finish=e=>{
+  if(e.pointerId!==pointer)return;
+  pointer=null;
+  if(range.value!==initial)range.dispatchEvent(new Event('change',{bubbles:true}));
+ };
+ for(const event of ['pointerup','pointercancel','lostpointercapture'])range.addEventListener(event,finish);
+}
 })();
 
 

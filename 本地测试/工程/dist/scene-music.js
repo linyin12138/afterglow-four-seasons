@@ -3,12 +3,23 @@ class SceneMusic{
  constructor(audio,{src='',onState=()=>{},onError=()=>{}}={}){
   this.audio=audio;this.onState=onState;this.onError=onError;this.source='';this.requested=false;this.playing=false;this.ticket=0;
   audio.loop=true;audio.preload='none';audio.volume=.5;
-  audio.addEventListener('play',()=>{if(!this.requested){audio.pause();return;}this.playing=true;this.emit();});
+  // A play event only confirms intent. The first decoded frames can arrive
+  // much later, or the user can cancel while this request is in flight.
+  audio.addEventListener('play',()=>{if(!this.requested)audio.pause();});
+  audio.addEventListener('playing',()=>{
+   if(!this.requested){audio.pause();return;}
+   if(audio.paused||audio.readyState<3)return;
+   this.playing=true;this.emit();
+  });
+  audio.addEventListener('waiting',()=>{if(this.requested)this.emit();});
   audio.addEventListener('pause',()=>{if(!audio.paused)return;const wasPlaying=this.playing;this.playing=false;if(wasPlaying&&this.requested){this.requested=false;this.ticket++;}this.emit();});
   audio.addEventListener('error',()=>{if('error' in audio&&!audio.error)return;const active=this.requested||this.playing;this.ticket++;this.requested=false;this.playing=false;this.emit();if(active)this.onError('这首歌暂时无法播放，请稍后重试');});
   this.setSource(src);
  }
- emit(){this.onState({playing:this.playing,requested:this.requested,loading:this.requested&&!this.playing,available:!!this.source});}
+ emit(){
+  const loading=this.requested&&(!this.playing||this.audio.readyState<3);
+  this.onState({playing:this.playing&&!loading,requested:this.requested,loading,available:!!this.source});
+ }
  setSource(src){this.stop();this.source=typeof src==='string'?src:'';if(this.source)this.audio.src=this.source;else this.audio.removeAttribute?.('src');this.emit();}
  stop(){this.ticket++;this.requested=false;this.playing=false;this.audio.pause();try{this.audio.currentTime=0;}catch{}this.emit();}
  async toggle(){

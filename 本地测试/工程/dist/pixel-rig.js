@@ -434,7 +434,9 @@ class PixelRig{
   this.parts=SceneSurface.watch(document.createElement('canvas'));this.blend=SceneSurface.watch(document.createElement('canvas'));
   for(const c of [this.parts,this.blend]){
    c.width=112*this.density;c.height=128*this.density;
-   c.getContext('2d').imageSmoothingEnabled=false;
+   // Actor material is sampled in the lake lighting pass. Keeping only
+   // these small plates CPU-readable avoids a GPU fence on every frame.
+   c.getContext('2d',{willReadFrequently:true}).imageSmoothingEnabled=false;
   }
   this.key='';this.stance=PixelPose.crouch(0);
  }
@@ -499,7 +501,7 @@ class PixelRig{
    // drawImage for blends because putImageData ignores globalAlpha.
    this.neutral=SceneSurface.watch(document.createElement('canvas'));
    this.neutral.width=224;this.neutral.height=256;
-   this.cloth.draw(this.neutral.getContext('2d'),this.stance);this.neutralWinter=0;
+   this.cloth.draw(this.neutral.getContext('2d',{willReadFrequently:true}),this.stance);this.neutralWinter=0;
   }
  }
  foldDown(g,p){
@@ -517,7 +519,7 @@ class PixelRig{
    this.resample=SceneSurface.watch(document.createElement('canvas'));
    this.resample.width=224;this.resample.height=256;
   }
-  this.cloth.draw(this.resample.getContext('2d'),p);
+  this.cloth.draw(this.resample.getContext('2d',{willReadFrequently:true}),p);
   g.drawImage(this.resample,0,0,112,128);
  }
  drawEmbrace(g,x,y,height,p,front=false){

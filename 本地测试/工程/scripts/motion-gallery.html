@@ -24,7 +24,7 @@ nav button[aria-current=true]{border-color:#ffc48246;background:#ffa56a1e;color:
 article{min-width:0}.line,.transport{justify-content:space-between}
 .screen{margin:12px 0;background:#100f16;position:relative;overflow:hidden;border-radius:14px;height:min(57dvh,616px);isolation:isolate;box-shadow:0 0 0 1px var(--edge);touch-action:pan-y}
 .screen.zoomed{cursor:grab;touch-action:none}.screen.zoomed:active{cursor:grabbing}
-video{display:block;width:100%;height:100%;object-fit:contain;transform-origin:center;image-rendering:pixelated;pointer-events:none}
+video{display:block;width:100%;height:100%;object-fit:contain;transform-origin:center;image-rendering:auto;pointer-events:none}
 .buttons{gap:6px}button:active{transform:translateY(1px)}
 input{width:100%;margin:0 0 9px;cursor:pointer;accent-color:var(--hot);height:24px}
 #marks{border-top:1px solid var(--edge);margin-top:18px;padding-top:13px}#marks button{min-height:34px;font-size:13px;border:0;color:#efc3ab;padding:5px 10px}
@@ -33,7 +33,7 @@ input{width:100%;margin:0 0 9px;cursor:pointer;accent-color:var(--hot);height:24
 @media(max-height:520px) and (orientation:landscape){header,.sub{display:none}main{padding:6px 12px}.screen{height:61dvh;aspect-ratio:auto;margin:4px 0}.line>h2{display:none}nav{max-height:62dvh;overflow-y:auto}section{display:grid;grid-template-columns:178px minmax(0,1fr);gap:12px}nav{flex-direction:column}nav button{font-size:13px;min-height:32px;padding:3px 5px}nav button b{margin-right:7px}input{margin:0}button,select{min-height:32px;font-size:13px;padding:3px 8px}}
 </style>
 <main>
-<header><h1><i></i>余晖 · 动作放大镜</h1><small>本地复核　·　静音　·　每秒 60 帧</small></header>
+<header><h1><i></i>余晖 · 动作放大镜</h1><small>本地复核　·　默认静音　·　每秒 60 帧</small></header>
 <section>
 <nav aria-label="选择片段"></nav>
 <article>
@@ -43,11 +43,12 @@ input{width:100%;margin:0 0 9px;cursor:pointer;accent-color:var(--hot);height:24
 <div class="transport">
 <div class="buttons"><button id="prev">上一帧</button><button id="pause">播放</button><button id="next">下一帧</button></div>
 <div class="buttons">
+<button id="sound" type="button" aria-pressed="false" hidden>原速听烟花</button>
 <select id="speed" aria-label="播放速度"><option value=".125">⅛ 倍速</option><option value=".25">¼ 倍速</option><option selected value=".5">½ 倍速</option><option value="1">原速</option></select>
 <select id="zoom" aria-label="放大倍率"><option value="1">适应画面</option><option value="1.5">放大 1.5 倍</option><option value="2">放大 2 倍</option><option value="3">放大 3 倍</option><option value="4">放大 4 倍</option></select>
 </div></div>
 <div id="marks" class="buttons"></div>
-<p class="sub">选择动作即可循环播放。放大后拖动画面查看细节，左右方向键逐帧查看，空格暂停或继续。</p>
+<p class="sub">选择片段即可循环播放。放大后拖动画面查看细节，左右方向键逐帧查看，空格暂停或继续。</p>
 <p class="sub">画面来自本地测试版的连续渲染。按固定时间步推进，截取场景局部并等比放大。用来观察动作衔接，实际游戏帧率另测。</p>
 </article></section>
 </main>
@@ -56,9 +57,9 @@ input{width:100%;margin:0 0 9px;cursor:pointer;accent-color:var(--hot);height:24
 const clips=/*DATA*/[],q=s=>document.querySelector(s),v=q('video'),area=q('.screen'),bar=q('input'),speed=q('#speed'),zoom=q('#zoom');
 let clip,shown=0,px=0,py=0,drag=null,selected=0,ticket=0;
 function fit(){
- const z=+zoom.value,w=area.clientWidth,h=area.clientHeight,fit=Math.min(w/720,h/496);
+ const z=+zoom.value,w=area.clientWidth,h=area.clientHeight,vw=clip.w||720,vh=clip.h||496,fit=Math.min(w/vw,h/vh);
  const clamp=(a,b)=>Math.min(b,Math.max(-b,a));
- px=clamp(px,Math.max(0,(fit*720*z-w)/2));py=clamp(py,Math.max(0,(fit*496*z-h)/2));
+ px=clamp(px,Math.max(0,(fit*vw*z-w)/2));py=clamp(py,Math.max(0,(fit*vh*z-h)/2));
  v.style.transform='translate('+px+'px,'+py+'px) scale('+z+')';area.classList.toggle('zoomed',z>1);
 }
 area.onpointerdown=e=>{if(+zoom.value===1)return;area.setPointerCapture(e.pointerId);drag=[e.clientX-px,e.clientY-py]};
@@ -77,20 +78,48 @@ function toggle(){if(v.paused)resume();else v.pause()}
 v.onplay=()=>q('#pause').textContent='暂停';v.onpause=()=>q('#pause').textContent='播放';
 v.onerror=()=>q('#err').hidden=false;
 q('#prev').onclick=()=>single(-1);q('#next').onclick=()=>single(1);q('#pause').onclick=toggle;
-speed.onchange=()=>v.playbackRate=+speed.value;
+const sound=q('#sound');
+function audioLabel(){
+ sound.setAttribute('aria-pressed',String(!v.muted));
+ sound.textContent=v.muted?'原速听烟花':'关闭声音';
+}
+sound.onclick=()=>{
+ if(clip.id!=='fireworks')return;
+ if(v.muted){speed.value='1';v.muted=false;resume()}
+ else v.muted=true;
+ audioLabel();
+};
+speed.onchange=()=>{
+ v.playbackRate=+speed.value;
+ if(+speed.value<.5&&!v.muted){v.muted=true;audioLabel()}
+};
 function choose(index){
  const id=++ticket;
- selected=index;clip=clips[index];px=py=0;fit();q('#err').hidden=true;
+ if(clip?.src||clips[index].src)zoom.value='1';
+ selected=index;clip=clips[index];px=py=0;drag=null;
+ area.style.width=clip.src?'100%':'';
+ area.style.height=clip.src?'auto':'';
+ area.style.maxHeight=clip.src?'min(61dvh,616px)':'';
+ area.style.aspectRatio=clip.src?'16 / 9':'';
+ fit();q('#err').hidden=true;
+ q('#err').textContent=clip.src?'请把「湖畔烟花-完整实录.mp4」放在本页旁边。':'请完整解压后打开，保留旁边的「工程」文件夹。';
  q('h2').textContent=clip.title;
  const items=q('nav').children;
  for(let j=0;j<items.length;j++)items[j].setAttribute('aria-current',String(j===index));
  if(innerWidth<861)items[index].scrollIntoView({block:'nearest',inline:'nearest'});
  q('#marks').replaceChildren();
- for(const [label,i] of clip.marks){
-  const b=document.createElement('button');b.textContent=label;b.onclick=()=>{seek(i);resume()};q('#marks').append(b);
+ for(const [label,i,z,x=.5,y=.5] of clip.marks){
+  const b=document.createElement('button');b.textContent=label;b.onclick=()=>{
+   if(z){
+    zoom.value=String(z);
+    const unit=Math.min(area.clientWidth/clip.w,area.clientHeight/clip.h)*z;
+    px=(.5-x)*clip.w*unit;py=(.5-y)*clip.h*unit;fit();
+   }
+   seek(i);resume();
+  };q('#marks').append(b);
  }
  bar.max=clip.total-1;sync(0);v.pause();
- v.src='./工程/verification/motion/current/'+clip.id+'.mp4';v.muted=true;v.defaultPlaybackRate=+speed.value;
+ v.src=clip.src||'./工程/verification/motion/current/'+clip.id+'.mp4';v.muted=true;sound.hidden=clip.id!=='fireworks';audioLabel();v.defaultPlaybackRate=+speed.value;
  const frame=(_,info)=>{if(id!==ticket)return;if(!v.paused&&!v.seeking)sync(Math.round(info.mediaTime*60));v.requestVideoFrameCallback(frame)};
  if(v.requestVideoFrameCallback)v.requestVideoFrameCallback(frame);
  else v.ontimeupdate=()=>{if(!v.paused)sync(Math.floor(v.currentTime*60))};
