@@ -160,7 +160,7 @@ sfxButton.addEventListener('click',()=>{
 let showViewport=null,stageGate=null;
 function enterShowViewport(){
  if(!coarse)return;
- stageGate={width:0,height:0,stable:0,since:0};
+ stageGate={width:0,height:0,stable:0,since:0,landscapeSince:null};
  clearMoveInput();
  if(landscapeMode)return;
  showViewport={element:sceneFullscreenElement(),owned:ownsFullscreen,portrait:nativePortrait};
@@ -173,12 +173,19 @@ function enterShowViewport(){
 // No setTimeout: a hidden tab or a suspended canvas cannot start the fuse.
 function readyForShow(ts){
  if(!stageGate)return true;
- const gate=stageGate;
- if(stagePixelWidth<stagePixelHeight||stagePixelHeight<2){gate.stable=0;return false}
- if(!gate.stable||gate.width!==stagePixelWidth||gate.height!==stagePixelHeight){
-  gate.width=stagePixelWidth;gate.height=stagePixelHeight;gate.stable=1;gate.since=ts;return false;
+ const gate=stageGate,stage=$('#stage');
+ // A WebView may resize the CSS viewport without a window resize event.
+ if(stage.clientWidth!==stagePixelWidth||stage.clientHeight!==stagePixelHeight)resize();
+ if(stagePixelWidth<stagePixelHeight||stagePixelHeight<2){
+  gate.stable=0;gate.landscapeSince=null;return false;
  }
- if(++gate.stable<3||ts-gate.since<135)return false;
+ // Browser chrome can animate the height indefinitely. Only bound the
+ // settling period once we actually have a landscape frame.
+ if(gate.landscapeSince===null)gate.landscapeSince=ts;
+ if(!gate.stable||gate.width!==stagePixelWidth||gate.height!==stagePixelHeight){
+  gate.width=stagePixelWidth;gate.height=stagePixelHeight;gate.stable=1;gate.since=ts;
+ }else gate.stable++;
+ if((gate.stable<3||ts-gate.since<135)&&ts-gate.landscapeSince<450)return false;
  stageGate=null;
  return false; // clock starts from the following frame, excluding rotation
 }
@@ -434,8 +441,10 @@ seasons.flowerTops(g,shoreView);
 fish.draw(g,{ox,oy,s,resolution:details.scale});
 // Keep fish under the reflected light and tint moving petals with the ground.
 if(fireworks.active)fireworks.sky(g,shoreView,seasons,landscape);
-if(butterflies.visitors.length)butterflies.drawVisitors(g,{ox,oy,s});
-if(butterflies.flock.length)butterflies.draw(g,{ox,oy,s,resolution:details.scale},true);commit(document.body,'data-fish-active',String(!!fish.active));const ground=oy+BG_H*.928*s,ax=ox+walk.bench*s,sx=ox+walk.x*s;
+const detailView={W,H,ox,oy,s,resolution:details.scale,show:fireworks.active?fireworks:null};
+if(butterflies.visitors.length)butterflies.drawVisitors(g,detailView);
+if(butterflies.flock.length)butterflies.draw(g,detailView,true);
+commit(document.body,'data-fish-active',String(!!fish.active));const ground=oy+BG_H*.928*s,ax=ox+walk.bench*s,sx=ox+walk.x*s;
 pixelRig.winter=Math.round((quadDrawing?panorama.sample(walk.x).snow:seasons.clock.snow)*14)/14;
 const atSeat=walk.state==='sitting_down'||walk.state==='standing_up'||walk.state==='seated';
 // The first and last beat are still in profile. Keep the actual planted
@@ -451,7 +460,7 @@ if(contact&&rest.visit.lap<1){
  g.fillStyle='rgba(48,30,51,'+opacity+')';g.beginPath();
  g.ellipse(snap(sx+v.offset*75/224*s),snap(ground-2*s),(10-5*q)*s,1.35*s,0,0,Math.PI*2);g.fill();
 }
-couple.draw(g,{ox,oy,s});
+couple.draw(g,{ox,oy,s},fireworks.active?fireworks:null);
 const catX=ax+(feline?.x||0)*s;
 const actorCtx=fireworks.active?fireworks.beginForeground(g,ground,s,details.scale,
  Math.min(sx-56*s,ax-75*s,catX-48*s),Math.max(sx+56*s,ax+94*s,catX+48*s)):g;
@@ -476,7 +485,7 @@ if(rest.visit){
 chairFront(ax,ground,s,g);couple.drawTie(g,{ox,oy,s});seasons.benchSnow(g,ax,ground,s,walk.sit,benchPartnerOffset());drawCat(ax,ground-2*s,s,g);
 }
 if(fireworks.active)fireworks.finishForeground(g);
-butterflies.draw(g,{ox,oy,s,resolution:details.scale});
+butterflies.draw(g,detailView);
 commit(document.body,'data-butterflies',String(butterflies.flock.length+butterflies.visitors.length));
 commit(document.body,'data-wing-perched',String(butterflies.flock.some(b=>b.state==='rest'||b.state==='rail')));
 commit(document.body,'data-hair-wing',butterflies.flock.find(b=>b.state==='hair')?.kind||'none');
@@ -485,9 +494,17 @@ commit(document.body,'data-balloon-pops',String(couple.popEvents));
 // The foreground grass has already been composited below the live
 // flowers. Feet and bench end above it. Repainting those 30 rows here
 // would erase every moving stem below the lip of the path.
-if(!reduce)for(let i=0;i<12;i++){const {x:xx,y:yy,h}=reeds[i];if(ox+xx*s< -4||ox+xx*s>W)continue;const sway=(Math.sin(time*.93+xx*.027)+.42*Math.sin(time*1.36+i))*(h/12),baseX=snap(ox+xx*s),baseY=snap(oy+yy*s);g.strokeStyle=i%3?'#48364f':'#a46b77';g.lineWidth=Math.max(1,s);g.beginPath();g.moveTo(baseX,baseY);g.quadraticCurveTo(baseX+.16*sway*s,baseY-h*s*.55,baseX+sway*s,baseY-h*s);g.stroke()}
-seasons.weather(g,{W,H,ox,oy,s,resolution:details.scale});
-if(butterflies.visitors.length)butterflies.drawVisitors(g,{ox,oy,s},true);
+if(!reduce)for(let i=0;i<reeds.length;i++){
+ const {x:xx,y:yy,h}=reeds[i];
+ if(ox+xx*s< -4||ox+xx*s>W)continue;
+ const sway=(Math.sin(time*.93+xx*.027)+.42*Math.sin(time*1.36+i))*(h/12);
+ const baseX=snap(ox+xx*s),baseY=snap(oy+yy*s);
+ g.strokeStyle=fireworks.active?fireworks.bladeColour(xx,i%3===0):i%3?'#48364f':'#a46b77';
+ g.lineWidth=Math.max(1,s);g.beginPath();g.moveTo(baseX,baseY);
+ g.quadraticCurveTo(baseX+.16*sway*s,baseY-h*s*.55,baseX+sway*s,baseY-h*s);g.stroke();
+}
+seasons.weather(g,detailView);
+if(butterflies.visitors.length)butterflies.drawVisitors(g,detailView,true);
 // A stable seat target clears hair at full height, speech at knee height,
 // and both thumb controls. Do not swap sides at the moment of contact.
 const near=Math.abs(walk.x-walk.dock)<135;

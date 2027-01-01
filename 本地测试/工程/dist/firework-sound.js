@@ -284,8 +284,8 @@ class LakeReports {
     const Context=window.AudioContext||window.webkitAudioContext;
     if(!Context||!this.src)throw Error('No sound');
     this.ctx=new Context({latencyHint:'interactive'});
-    this.graph=LakeReports.graph(this.ctx);
    }
+   if(!this.graph)this.graph=LakeReports.graph(this.ctx);
    const ctx=this.ctx;
    // Resume synchronously during the original user gesture. Loading is
    // independent of the visual scene, including when a file is unavailable.
@@ -302,14 +302,19 @@ class LakeReports {
    this.lastTime=show.elapsed;this.ducked=null;this.seek=true;this.setMix();
    await Promise.all([resume,this.loading]);
    if(this.active&&stamp===this.generation)this.tick(show);
-  }catch{
-   if(stamp===this.generation){
-    this.stop();this.problem?.();
-   }
-  }
+  }catch{this.unavailable(stamp)}
+ }
+ unavailable(stamp){
+  if(stamp!==this.generation||!this.active)return;
+  this.stop();this.problem?.();
  }
  tick(show){
   if(!this.active||this.paused||!this.ctx)return;
+  // Some WebViews expose an AudioContext but can deny a source later.
+  // A lost audio device must never abort the caller's animation frame.
+  try{this.schedule(show)}catch{this.unavailable(this.generation)}
+ }
+ schedule(show){
   if(!show.active||show.stopping){this.stop();return}
   this.setMix();
   const t=show.elapsed;
@@ -357,7 +362,9 @@ class LakeReports {
   if(this.voices.size)this.graph.drainingUntil=at+1.6;
   // The 112 ms lookahead includes attacks that must never reach the
   // listener after a cut. Only already sounding clips need a release.
-  for(const v of this.voices)v.s.stop(v.start>=at?at:at+.054);
+  for(const v of this.voices){
+   try{v.s.stop(v.start>=at?at:at+.054)}catch{try{v.drop()}catch{}}
+  }
   this.voices.clear();this.ducked=null;
  }
  pause(){
@@ -366,14 +373,20 @@ class LakeReports {
  }
  resume(){
   if(!this.active||!this.paused||!this.ctx)return;
-  this.paused=false;this.seek=true;this.setMix();this.ctx.resume().catch(()=>{});
+  const stamp=this.generation;
+  try{
+   this.paused=false;this.seek=true;this.setMix();
+   Promise.resolve(this.ctx.resume()).catch(()=>this.unavailable(stamp));
+  }catch{this.unavailable(stamp)}
  }
  stop(){
   this.active=false;this.paused=false;this.generation++;this.cut();
   // Suspending the one context releases the audio device between shows.
   clearTimeout(this.closeTimer);
   if(this.ctx)this.closeTimer=setTimeout(()=>{
-   if(!this.active&&this.ctx.state==='running')this.ctx.suspend().catch(()=>{});
+   if(!this.active&&this.ctx.state==='running'){
+    try{Promise.resolve(this.ctx.suspend?.()).catch(()=>{})}catch{}
+   }
   },550);
  }
 }

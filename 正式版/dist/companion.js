@@ -72,7 +72,91 @@ class CoupleMoment{
     a[i+c]=Math.max(0,Math.min(255,Math.round(value*(1-bounce)+warm[c]*bounce+grain)));
    }
   }
-  g.putImageData(pixels,0,0);return sprite;
+  g.putImageData(pixels,0,0);
+  // Keep the paint before the sunset rim was baked. At night the same
+  // surface can catch a flash on either side without a second, fixed sun.
+  sprite.material=source;
+  sprite.sunset=a;
+  return sprite;
+ }
+ static balloonLight(show,x){
+  if(!show?.dim)return null;
+  const p=show.sampleLight(x);
+  const band=rgb=>{
+   const gain=1/(235+Math.max(...rgb));
+   return rgb.map(value=>value*gain);
+  };
+  return {
+   dim:show.dim,
+   diffuse:[p.r,p.g,p.b].map(value=>value*p.level/255),
+   left:band(p.left),right:band(p.right),up:band(p.up)
+  };
+ }
+ static litRibbon(hex,light){
+  if(!light)return hex;
+  const rgb=parseInt(hex.slice(1),16);
+  const channels=[rgb>>16,(rgb>>8)&255,rgb&255];
+  for(let c=0;c<3;c++){
+   const dye=channels[c];
+   const glint=.78*light.up[c]+.22*Math.max(light.left[c],light.right[c]);
+   const night=8+c*4+dye*(.26+.041*c+.235*light.diffuse[c])+(dye*.205+12)*glint;
+   channels[c]=Math.round(dye+light.dim*(night-dye));
+  }
+  return 'rgb('+channels.join(',')+')';
+ }
+ static litBalloon(sprite,light){
+  if(!light)return sprite.image;
+  const {material,sunset}=sprite;
+  if(!sprite.night){
+   const image=document.createElement('canvas');
+   image.width=32;image.height=36;
+   if(typeof SceneSurface!=='undefined')SceneSurface.watch(image);
+   const ctx=image.getContext('2d'),pixels=ctx.createImageData(32,36);
+   const surface=[],centre=(14*32+16)*4;
+   // Blend curvature with the local silhouette. This lets the lobes of
+   // the heart turn independently of the round balloons and their knots.
+   for(let y=0;y<36;y++)for(let x=0;x<32;x++){
+    const i=(y*32+x)*4;
+    if(!material[i+3])continue;
+    pixels.data[i+3]=material[i+3];
+    // The palest marks in both paintings are a reflection of the setting
+    // sun. Recover the dye underneath so the glint can change sides.
+    if(Math.min(material[i],material[i+1],material[i+2])>=170){
+     for(let c=0;c<3;c++)material[i+c]=material[centre+c];
+    }
+    let nx=(x-16)/13,ny=(14-y)/16;
+    for(let d=1;d<=4;d++){
+     const left=x>=d&&material[i+3-4*d],right=x+d<32&&material[i+3+4*d];
+     const top=y>=d&&material[i+3-128*d],bottom=y+d<36&&material[i+3+128*d];
+     nx+=(left-right)*.00054;
+     ny+=(bottom-top)*.00054;
+    }
+    const norm=Math.max(1,Math.hypot(nx,ny));
+    const side=nx/norm,up=ny/norm;
+    // A tight specular lobe on the curved rim catches the corresponding
+    // patch of sky. Cache its projection, not the colour of the flash.
+    surface.push({i,
+     left:Math.max(0,-side)+.88*Math.max(0,.6*up-.8*side)**16,
+     right:Math.max(0,side)+.88*Math.max(0,.6*up+.8*side)**16,
+     up:Math.max(0,up)+.89*Math.max(0,up)**12,
+     volume:1-Math.min(1,nx*nx+ny*ny)});
+   }
+   sprite.night={image,ctx,pixels,surface};
+  }
+  const {image,ctx,pixels,surface}=sprite.night;
+  const {dim,diffuse,left,right,up}=light;
+  for(const point of surface){
+   for(let c=0;c<3;c++){
+    const i=point.i+c,dye=material[i];
+    const rim=point.left*left[c]+point.right*right[c]+point.up*up[c];
+    const ambient=8+4*c+dye*(.16+.04*c+.092*point.volume);
+    const reflected=(dye*.17+8)*diffuse[c]+(dye*.145+50-29*point.volume+16*rim)*rim;
+    const night=ambient+reflected/Math.sqrt(1+(reflected/125)**2);
+    pixels.data[i]=sunset[i]+dim*(night-sunset[i]);
+   }
+  }
+  ctx.putImageData(pixels,0,0);
+  return image;
  }
  static balloonSprite(b){
   const generation=typeof SceneSurface==='undefined'?0:SceneSurface.generation;
@@ -148,21 +232,23 @@ class CoupleMoment{
   this.bursts.push({x:p.x,y:p.y,tailX:tail.x,tailY:tail.y,r,alpha:p.alpha,color:b.heart?'#df7981':CoupleMoment.colors[b.color][1],age:0,pieces});
   this.popEvents++;
  }
- drawPops(g,ox,oy,s){
+ drawPops(g,ox,oy,s,show){
   for(const e of this.bursts){
    const a=e.age,drop=a*a*28*e.r;
+   const light=CoupleMoment.balloonLight(show,e.x);
+   const dye=CoupleMoment.litRibbon(e.color,light),glint=CoupleMoment.litRibbon('#ffdac0',light);
    g.save();g.translate(ox+e.x*s,oy+e.y*s);g.scale(s,s);
    const spread=1-Math.exp(-a*8);
    for(let i=0;i<e.pieces.length;i++){
     const k=e.pieces[i],t=a/k.life;if(t>=1)continue;
-    g.fillStyle=i%3?e.color:'#ffdac0';g.globalAlpha=e.alpha*(1-t*t)*.83;
+    g.fillStyle=i%3?dye:glint;g.globalAlpha=e.alpha*(1-t*t)*.83;
     const px=Math.round(k.vx*spread*e.r+Math.sin(8*a+i)*a*3),py=Math.round(k.vy*spread*e.r+drop);
     const width=Math.max(1,Math.round((2.2+1.36*(i%2))*(1-t*.78)*e.r));
     g.fillRect(px,py,width,Math.max(1,width-1));
     if(a<.26)g.fillRect(px+Math.sign(k.vx)*width,py+Math.sign(k.vy),1,1);
    }
-   g.globalAlpha=e.alpha*Math.max(0,1-a/1.6)*.72;g.lineWidth=.78;g.strokeStyle='#d8c2ae';
-   g.fillStyle=e.color;g.fillRect(3*Math.sin(a*4)-1,12*e.r+drop*1.7-1,2,1.8);
+   g.globalAlpha=e.alpha*Math.max(0,1-a/1.6)*.72;g.lineWidth=.78;g.strokeStyle=CoupleMoment.litRibbon('#d8c2ae',light);
+   g.fillStyle=dye;g.fillRect(3*Math.sin(a*4)-1,12*e.r+drop*1.7-1,2,1.8);
    g.beginPath();g.moveTo(3*Math.sin(a*4),12*e.r+drop*1.7);
    g.quadraticCurveTo(-6+a*5,(e.tailY-e.y)*.47+drop*1.4,e.tailX-e.x+Math.sin(a*4)*4,e.tailY-e.y+drop);g.stroke();
    g.restore();
@@ -206,11 +292,18 @@ class CoupleMoment{
   const relax=1-Math.exp(-b.flightAge*.9);
   const initialSway=b.releaseSway??2;return {x:p.x+(b.anchorX-b.startX)*p.scale*(1-relax)+Math.sin(this.time*.7+b.phase)*6*p.scale*relax,y:p.y+(b.anchorY-b.startY)*p.scale,sway:initialSway+(5-initialSway)*relax};
  }
- draw(g,{ox,oy,s}){
-  if(this.bursts.length)this.drawPops(g,ox,oy,s);
+ draw(g,{ox,oy,s},show){
+  if(this.bursts.length)this.drawPops(g,ox,oy,s,show);
   if(!this.flying.length&&!this.tethered.length){this.renderEntries.length=0;return;}
   const balloons=[...this.flying,...this.tethered].sort((a,b)=>(a.depth??a.color)-(b.depth??b.color));
-  for(let i=0;i<balloons.length;i++){const b=balloons[i],entry=this.renderEntries[i]||(this.renderEntries[i]={});entry.b=b;entry.p=this.sample(b);entry.grow=Math.min(1,b.age/2);entry.r=entry.p.scale*entry.grow*(b.size||1);entry.sprite=CoupleMoment.balloonSprite(b);}this.renderEntries.length=balloons.length;
+  for(let i=0;i<balloons.length;i++){
+   const b=balloons[i],entry=this.renderEntries[i]||(this.renderEntries[i]={});
+   entry.b=b;entry.p=this.sample(b);entry.grow=Math.min(1,b.age/2);
+   entry.r=entry.p.scale*entry.grow*(b.size||1);
+   entry.sprite=CoupleMoment.balloonSprite(b);
+   entry.light=CoupleMoment.balloonLight(show,entry.p.x);
+  }
+  this.renderEntries.length=balloons.length;
   for(let pass=0;pass<2;pass++)for(const entry of this.renderEntries){
    const {b,p,grow,r,sprite}=entry;if(r<.01)continue;
    g.save();g.globalAlpha=Math.max(0,p.alpha)*grow;
@@ -218,9 +311,10 @@ class CoupleMoment{
    // A tied string ends at a fixed bench knot; a released string has a free,
    // downwind tail. Only the balloon knot is constrained after release.
    if(pass===0){const bx=p.x+sprite.knotX*r,by=p.y+sprite.knotY*r,tail=this.rope(b,p),tailX=tail.x,tailY=tail.y;
-   g.fillStyle='#d2baa3';let px=bx,py=by;
+   g.fillStyle=CoupleMoment.litRibbon('#d2baa3',entry.light);let px=bx,py=by;
    for(let i=1;i<=24;i++){const u=i/24,nx=bx+(tailX-bx)*u+Math.sin(u*Math.PI)*(Math.sin(this.time*1.2-u*4+b.phase)*tail.sway*r+this.windOffset*.3*(1-u)),ny=by+(tailY-by)*u,steps=Math.max(1,Math.ceil(Math.hypot(nx-px,ny-py)*s));for(let j=0;j<=steps;j++)point(px+(nx-px)*j/steps,py+(ny-py)*j/steps);px=nx;py=ny;}g.restore();continue;}
-   g.imageSmoothingEnabled=false;g.drawImage(sprite.image,Math.round(ox+(p.x-16*r)*s),Math.round(oy+(p.y-15*r)*s),Math.max(1,Math.round(32*r*s)),Math.max(1,Math.round(36*r*s)));g.restore();
+   const image=CoupleMoment.litBalloon(sprite,entry.light);
+   g.imageSmoothingEnabled=false;g.drawImage(image,Math.round(ox+(p.x-16*r)*s),Math.round(oy+(p.y-15*r)*s),Math.max(1,Math.round(32*r*s)),Math.max(1,Math.round(36*r*s)));g.restore();
   }
  }
  drawTie(g,{ox,oy,s}){

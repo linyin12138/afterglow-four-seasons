@@ -54,46 +54,56 @@ test('comets keep their original turns and the short streak follows the tangent'
   }
  }
 });
-test('the second crown carries spirals without altering either the opening or the willow',()=>{
+test('the reprise keeps the natural crown, with small sparks on a minority of its strands',()=>{
  for(const seed of [0,1,7,57,2529,876093,0xffffffff]){
   const s=new FX();s.start(seed);
   const [reprise,willow]=s.shots.slice(-2);
   assert(reprise.solo&&reprise.at===62.12&&willow.last);
-  for(const sh of [s.shots[0],willow])assert(!FX.stars(sh).some(p=>p.curl));
-  const pts=FX.stars(reprise),stream=pts.filter(p=>p.curl);
-  assert(stream.length>=24&&stream.length<=48);
-  assert(stream.some(p=>p.spinRate>0)&&stream.some(p=>p.spinRate<0));
-  assert(pts.filter(p=>p.fibre).length>240&&pts.filter(p=>p.branches).length===26);
-  for(const p of stream){
-   assert(p.lifetime+p.delay<reprise.life&&Math.abs(p.spinRate)*p.lifetime>4*Math.PI);
-   assert(!p.branches&&p.tail>.68&&Math.abs(p.curl)>.04);
+  for(const sh of [s.shots[0],willow])assert(!FX.stars(sh).some(p=>p.curl||p.fleck));
+  const pts=FX.stars(reprise),strands=pts.filter(p=>p.fibre);
+  // Run the regular crown with the same seed. The small secondary sparks
+  // must not replace the directions or depth of the main gold shell.
+  const regular=FX.stars({...reprise,at:2.56}).filter(p=>p.fibre);
+  const directions=stars=>stars.map(p=>[p.x,p.y,p.z,p.drag,p.delay]);
+  assert.deepEqual(directions(strands),directions(regular));
+  assert(strands.length>240&&!pts.some(p=>p.curl||p.jet));
+  assert.equal(FX.stars(s.shots[0]).filter(p=>p.branches).length,26);
+  assert.equal(pts.filter(p=>p.branches).length,29);
+  const marked=strands.filter(p=>p.fleck);
+  assert.equal(marked.length,34);assert(marked.length<strands.length*.15);
+  assert(new Set(marked.map(p=>Math.floor(p.fleck.delay*10))).size>6);
+  for(const p of marked){
+   const q=p.fleck;
+   assert(q.delay>.4&&q.life<1&&q.delay+q.life<p.lifetime);
+   assert(Math.hypot(q.dx,q.dy)<.27,'a fleck became another large burst');
   }
  }
 });
-test('rotating tips stay inside the sky as the camera changes',()=>{
+test('small sparks stay in the sky and detach from a moving tip across camera scales',()=>{
  const {SceneProjection}=require('../dist/season-panorama.js');
  const random=FX.random(32583),fx=new FX();
  for(let seed=0;seed<96;seed++){
   fx.active=false;fx.start(random()*2**32>>>0);
-  const sh=fx.shots.at(-2),pts=FX.stars(sh).filter(t=>t.curl);
+  const sh=fx.shots.at(-2),pts=FX.stars(sh).filter(t=>t.fleck);
+  assert.equal(pts.length,34);
   for(const width of [160,205,340,480,700,960,1274]){
    const c=Math.min(650,960-Math.min(width,960)/2);
    const v=Object.assign(new SceneProjection(width,540,c),{W:width,H:540});
    const a=FX.geometry(sh,v);
    for(const p of pts){
-    const dz=a.r*p.z,k=p.drag;
-    for(let n=0;n<p.lifetime*24;n++){
-     const t=n/24,u=1-Math.exp(-k*t),fall=t-u/k,q=1/(1-dz*u/840);
-     const bend=p.curl*a.r/(1+p.spinDrag*t*t),phase=p.spinRate*t+p.phase;
-     const x=a.x+q*((p.x*a.r+dz*a.axisX+a.carry+bend*Math.sin(phase))*u+(fx.wind+6*p.wobble)*a.scale*fall);
-     const y=a.y+q*((p.y*a.r+dz*a.axisY-3.8*a.scale+bend*Math.cos(phase))*u+a.gravity*(1+.22*p.wobble)*fall);
-     if(Math.min(x,959-x,x*v.s+v.ox,width-x*v.s-v.ox,y,y*v.s+v.oy,343-y)<0)
-      assert.fail(JSON.stringify({seed,width,t,x,y}));
+    const dz=a.r*p.z,dx=p.x*a.r+dz*a.axisX+a.carry,dy=p.y*a.r+dz*a.axisY-3.8*a.scale;
+    const parent=FX.flight(dx,dy,dz,p.fleck.delay,p.drag,a.gravity*(1+.22*p.wobble),a.scale*(fx.wind+6*p.wobble));
+    const begin=FX.fleckPoint(p,a,0,fx.wind);
+    assert(Math.hypot(begin.x-a.x-parent.x/(1-parent.z/840),begin.y-a.y-parent.y/(1-parent.z/840))<1e-7);
+    for(let n=0;n<=12;n++){
+     const t=p.fleck.life*n/12,{x,y}=FX.fleckPoint(p,a,t,fx.wind);
+     assert(Math.min(x,959-x,x*v.s+v.ox,width-x*v.s-v.ox,y,y*v.s+v.oy,343-y)>=0,'fleck clipped');
     }
    }
   }
  }
 });
+
 test('film scale changes preserve neither old pixels nor old occlusion, and reuse storage',()=>{
  const surface=FX.surface,black=0xff000000;
  const image=(w,h)=>({data:new Uint8ClampedArray(w*h*4)});

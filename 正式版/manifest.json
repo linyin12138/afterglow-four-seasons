@@ -1,14 +1,14 @@
 {
-  "size": 22220058,
-  "wallpaper": "6f23674a58200693e277213017e60f68b87c6161ddb8fa055273b874ccbfa2b5",
+  "size": 22243761,
+  "wallpaper": "fc0bd9a2a29d846ea2f3be2e9d5505959f54d9b09f0c6436549d3fdc62257ec2",
   "files": {
     "ambient.js": {
       "bytes": 772,
       "sha256": "dbef9407a05e012cbf21fe19232dbcc52677f514e9211ac0ed56e5f394de45d1"
     },
     "app.js": {
-      "bytes": 358188,
-      "sha256": "71f526ba452fcc57781c19303e916514a1a0e30b4a4bce8dca0451fd7e854acf"
+      "bytes": 365252,
+      "sha256": "e8b7f86da0ecec864314206b8c4a02b28d98eed8a1d06feb39c2f4623b84a599"
     },
     "assets/cat-actions-ready.png": {
       "bytes": 126222,
@@ -103,28 +103,28 @@
       "sha256": "d3ef084c266a3995d20b76ec68b8c3e27f08f0c93065934b55683a07dc28974f"
     },
     "butterflies.js": {
-      "bytes": 22164,
-      "sha256": "241ad74425b18eebe8062f74d0705a36da455ca87dfa834a8f16d30962d03847"
+      "bytes": 22277,
+      "sha256": "2ce3d6bdebc24d2298924733c76e83874f2c51cbdc92e916a45030787609ce76"
     },
     "cat-life.js": {
       "bytes": 7439,
       "sha256": "e0addb5ee877bb5e97bfc1ecf27a0c9c1be57e66d4aaca774375b2feb3f81387"
     },
     "companion.js": {
-      "bytes": 16896,
-      "sha256": "57a3d60f613e839e0b709dc3c82ea46db9bb8fc25db4a3a31ea342deaa38bb1d"
+      "bytes": 20546,
+      "sha256": "57805916468a561d8b8da91c6b300742e9392d91e4e8ef53c6a1219e5eff24cb"
     },
     "downloads/wallpaper.zip": {
-      "bytes": 3910490,
-      "sha256": "52dbfbd93250937acb2dbdfd766ec4aab54bdf033ac334929a828a2b11d07b33"
+      "bytes": 3913452,
+      "sha256": "5e2ef2fb62b7b2423b376bd9fefec374466536b82d709ad09233a7a96125deb3"
     },
     "firework-sound.js": {
-      "bytes": 17886,
-      "sha256": "29a283ec4778666bca3f11729ea22eda77be5adacc71ec6662b678da31bba081"
+      "bytes": 18395,
+      "sha256": "c6e46be14df3e4c6610ec787b46e3b948f3137b962cdbb67a685396944e094b3"
     },
     "fireworks.js": {
-      "bytes": 141495,
-      "sha256": "1e2700760f3f6947bd94b75794747ff04eb3df42e2fb8474f0fc95c8382e129e"
+      "bytes": 149816,
+      "sha256": "88da7986c34b195b48c1b717d4a08cf8fddbc5d26a72ef90187b54321f58e0d1"
     },
     "fish-life.js": {
       "bytes": 3413,
@@ -143,8 +143,8 @@
       "sha256": "62f9b8b33c3edffa74eb6ed42bf948dc80ead5ab40b72ec72138971286ff25ce"
     },
     "index.html": {
-      "bytes": 39139,
-      "sha256": "a25629aa849cd4d689d9bbf8fa014e88a7b2130a7419666aac453616dd25f145"
+      "bytes": 39164,
+      "sha256": "125615917f4e0a5adee6a82b3856a3021a88755785be896fe26573a6a85b750e"
     },
     "interaction.js": {
       "bytes": 29353,
@@ -163,8 +163,8 @@
       "sha256": "baeb6239dba18d73ba0d8c38dd201fab9c035314d80833b534e70efcaa78ba14"
     },
     "pixel-seat.js": {
-      "bytes": 65026,
-      "sha256": "21b0123d4b1564d088f20b9ad688e00bc9a342c48e2c64ab2e1a4fc4c9b7ffec"
+      "bytes": 65614,
+      "sha256": "9b83db76382894174d260e8d16359964034705e5121a94214e52a3e83698f9e9"
     },
     "render-budget.js": {
       "bytes": 1302,
@@ -179,8 +179,8 @@
       "sha256": "9da268b2101338a133062c0cca3934e179bd7362244baeddc83ea0eb9ce90560"
     },
     "scene-tools.js": {
-      "bytes": 8453,
-      "sha256": "c4314e589f55850fba58e9de89143213d5a7d032c15347bc97bf13e4d5aeb7bd"
+      "bytes": 8573,
+      "sha256": "6eb8583af66a82776f60fb38138bd215cf1d4a441e0a506070e64bb18cdd566a"
     },
     "season-cycle.js": {
       "bytes": 5057,
@@ -191,12 +191,12 @@
       "sha256": "9d37da7b18fb8950284c4f7ccb6f5036904c7c92a8a530e164e4fcfa88010a9f"
     },
     "season-panorama.js": {
-      "bytes": 10626,
-      "sha256": "c2027699da73e6f3ce773c709c295a338cf564e4ad8b3def6e93fac27a707e3a"
+      "bytes": 10671,
+      "sha256": "4594236b74c8ae9e322deb0a74fcbf074d8bf8617be02b03ef515eea4a3f7429"
     },
     "seasons.js": {
-      "bytes": 31551,
-      "sha256": "7199997e236cb9f3b54c25d7c318381106e04afe835b52f0ffb908d07699a9d3"
+      "bytes": 31857,
+      "sha256": "7bc2a415067c6cb30183b648b102105a29a05345cee916c37c4deafcb08bdfef"
     }
   }
 }

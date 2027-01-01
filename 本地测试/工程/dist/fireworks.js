@@ -140,6 +140,13 @@ class LakeFireworks {
   scarlet:[236,14,15], garnet:[208,20,33], rose:[220,45,64], lilac:[143,64,218],
   azure:[31,89,225], jade:[16,187,92], sea:[24,152,163], violet:[94,39,196]
  };
+ // The small shells' dyes share a little incandescent light. Balance
+ // luminance once per dye so mint doesn't wash out lilac at a crossing.
+ static rainbow=['rose','copper','straw','jade','sea','azure','lilac'].map(name=>{
+  const [r,g,b]=this.pigments[name];
+  const gain=134/(.28*r+.56*g+.16*b+40);
+  return [(r+40)*gain,(g+40)*gain,(b+40)*gain];
+ });
  static pair(sh){
   const left=sh.x<.5,mid=Math.abs(sh.x-.5)<.12,t=sh.at,d=this.dyes;
   const {straw,brass,copper,bronze,honey,silver,pearl,ice,scarlet,garnet,rose,lilac,azure,jade,sea,violet}=this.pigments;
@@ -232,7 +239,7 @@ class LakeFireworks {
    // The last tide carrier breaks later than the ordinary clusters.
    // Keep its interval alive through the final daughter and reflected glint.
    const life=solo?5.66:type==='willow'?5.25:type==='palm'?3.19:type==='tide'?4.72:3.98;
-   const up=wait?LakeFireworks.reveal-LakeFireworks.lift-wait:1.17+(1-y)*1.13+r*.0015;
+   const up=wait?LakeFireworks.reveal-LakeFireworks.lift-wait:i===LakeFireworks.score.length-1?1.3:1.17+(1-y)*1.13+r*.0015;
    return {at,start:at-up-wait,up,wait,x:x+(random()-.5)*.024,y:y+(random()-.5)*.029,r,type,ink,dx,...LakeFireworks.plane(z),
     seed:(random()*4294967296)>>>0,spin:random()*6.28,solo,cue,stretch,life,duration:life*stretch,
     last:i===LakeFireworks.score.length-1,camera:null,stars:null,splits:null};
@@ -405,7 +412,9 @@ class LakeFireworks {
     const phi=sh.spin+i*2.39996323,z=Math.sin(phi),span=.563+.486*rand();
     const x=span*Math.cos(phi),y=-.68+.34*z+rand()*.36;
     const y0=brocade?-.42+.43*z+rand()*.38:y;
-    const lift=brocade?y0:y0+.28*Math.abs(x);
+    // The final canopy has a high, slow centre. Outer stars spend
+    // more of their impulse spreading laterally and start falling first.
+    const lift=sh.last?y-.212+.48*x*x-.066*x:brocade?y0:y0+.28*Math.abs(x);
     const life=brocade?3.58:sh.last&&i%4===0?5.05:4.66;
     const fray=.5+.5*Math.sin(phi*131.6+sh.spin);
     add(x,lift,span*z,i%13===0?1:0,life,1.11+fray*.72,
@@ -521,12 +530,16 @@ class LakeFireworks {
    shell(45,.305,1,1.81,.24);
   }else{
    if(sh.solo){
+    const reprise=sh.at>LakeFireworks.lift;
+    // One dye per small fan, independent of angle and of the motion RNG.
+    const dye=reprise&&!forSound?this.random(sh.seed^0x47b96813):null;
     // Nearly parallel tines form sparse fans separated by true gaps.
     // Out-of-plane velocity causes natural parallax within each fan.
     for(let band=0;band<157;band++){
      const tilt=1-2*(band+.5)/157,angle=sh.spin+band*2.399963+.86*(rand()-.5);
      const count=1+Math.floor(rand()*3.12),separation=.006+rand()*.032;
      const drag=.72+rand()*.37,radius=.721+rand()*.288;
+     const tint=dye?this.rainbow[Math.floor(dye()*this.rainbow.length)]:null;
      for(let j=0;j<count;j++){
       const phi=angle+separation*(j-count*.5)+.019*rand();
       const z=Math.max(-.999,Math.min(.999,tilt+.1*(rand()-.5)));
@@ -535,24 +548,61 @@ class LakeFireworks {
        fibre:true,silk:true,drag:drag+.126*(rand()-.5),lifetime:4.68+.925*rand(),
        tail:2.5+1.18*rand(),thick:band%8===1&&j===0,grains:rand()<.216,grainRate:255+rand()*521
       });
+      if(tint)points[points.length-1].tint=tint;
      }
     }
-    cluster(26,true);
-    for(const p of points)if(p.branches){
-     p.split=2.44+.627*rand();p.lifetime=p.split+1.44;
-     p.ghost=true;p.layer=rand()<.79?1:0;
+    if(reprise&&!forSound){
+     // Preserve the launch vectors and depth of a normal crown. A few
+     // grains detach from live strands, without steering the whole shell.
+     const pick=this.random(sh.seed^0xf6135e7b),hosts=[];
+     for(const p of points){
+      p.lifetime=3.55+.59*(p.lifetime-4.68)/.925;
+      const reach=Math.hypot(p.x,p.y);
+      if(reach>.67&&reach<.927&&Math.abs(p.z)<.66)hosts.push(p);
+     }
+     for(let j=0;j<34&&hosts.length>0;j++){
+      const i=Math.floor(pick()*hosts.length),p=hosts[i];
+      hosts[i]=hosts[hosts.length-1];hosts.pop();
+      const angle=Math.atan2(p.y,p.x)+(pick()-.5)*3.45;
+      const reach=.133+.118*pick();
+      p.fleck={dx:reach*Math.cos(angle),dy:reach*Math.sin(angle),
+       delay:.86+1.26*pick(),life:.52+.34*pick(),kick:5.1+3.8*pick(),cool:pick()<.32};
+     }
     }
-    // Only the second crown. Add after the original tines and timed
-    // splits, so no preceding random draws or sound cues move.
-    if(sh.at>LakeFireworks.lift&&!forSound){
-     for(let j=0;j<34;j++){
-      const a=sh.spin+j*2.399963+.17*(rand()-.5);
-      const z=(rand()-.5)*1.04,s=.908+.139*rand()-.24*z*z;
-      add(s*Math.cos(a),s*Math.sin(a)-.014,z,j%6===0?1:0,3.85,1.08,{
-       spinRate:(j%2?1:-1)*(5.6+rand()*1.73),spinDrag:.049+.059*rand(),
-       curl:.055+.038*rand(),drag:.98+rand()*.21,delay:.24+.35*rand(),
-       thick:j%4===0,glow:.86+.19*rand(),tail:1.03+.38*rand()
-      });
+    const first=points.length;
+    cluster(26,true);
+    for(let i=first;i<points.length;i++){
+     const p=points[i];
+     // Keep the carrier visible from launch. The same ballistic point
+     // drives its flash, daughter stars, sound plan and reflected light.
+     p.split=reprise?1.97+.82*rand():2.44+.627*rand();
+     p.lifetime=p.split+1.44;
+     p.ghost=!reprise;p.layer=rand()<.79?1:0;
+     if(reprise){
+      p.reprise=true;
+      p.x*=.93;p.y*=.93;
+     }
+    }
+    if(reprise){
+     // Append only after the original carriers have their final timings.
+     // Choose a free patch in space and time for each extra break, using
+     // shell coordinates so a camera move cannot change the sound plan.
+     const extra=points.length;
+     cluster(3,true);
+     for(let i=extra;i<points.length;i++){
+      const p=points[i],at=2.015+.28*(i-extra)+.18*rand();
+      p.reprise=true;p.layer=rand()<.68?1:0;
+      p.split=at-p.delay;p.lifetime=p.split+1.44;
+      let best=-1;
+      for(let k=0;k<14;k++){
+       const a=rand()*Math.PI*2,r=.29+.27*rand(),x=r*Math.cos(a),y=r*Math.sin(a);
+       let room=Infinity;
+       for(let j=first;j<i;j++){
+        const q=points[j],dt=q.delay+q.split-at;
+        room=Math.min(room,(q.x-x)**2+(q.y-y)**2+.55*dt*dt);
+       }
+       if(room>best){best=room;p.x=x;p.y=y}
+      }
      }
     }
    }else{
@@ -582,9 +632,9 @@ class LakeFireworks {
   const palm=sh.type==='palm',cascade=sh.type==='willow'||sh.type==='brocade';
   // A single focal scale for both axes. Allow a full hero shell to occupy
   // most of the visible sky without hitting the water or the top edge.
-  // The returning crown has a rotating fringe. Leave it space for
+  // The returning crown sheds fine sparks. Leave room for
   // lateral drift on very narrow crops, with equal scaling on both axes.
-  const widthForShell=cascade||(sh.solo&&sh.at>LakeFireworks.lift)?397:348;
+  const widthForShell=sh.solo&&sh.at>LakeFireworks.lift?434:cascade?397:348;
   const scale=Math.min(1,width/widthForShell,space/312)*inv,r=sh.r*scale;
   // Leave room for falling grains and outboard daughter bursts on phones.
   // Reposition the firing line instead of squeezing the projected sphere.
@@ -627,6 +677,8 @@ class LakeFireworks {
   return out;
  }
  resetSurfaces(){
+  this.reedPlate=null;
+  this.cloudTiles=[];this.cloudCursor=0;
   this.reservoir=this.fine=this.negative=this.negative32=this.coverage=this.workList=null;
   this.filmWidth=this.filmScale=this.dirty=0;
   this.words=this.radiance=this.field=this.blur=this.grain=this.flux=this.wash=this.gradient=null;
@@ -654,7 +706,7 @@ class LakeFireworks {
   // The lake receives a field of coloured radiance, not a flipped image.
   // Four-pixel horizontal bins, three-pixel vertical bins plus guard cells.
   this.field=new Float32Array(256*48*3);
-  this.noise=LakeFireworks.vapour();this.cloud=LakeFireworks.surface(96,96);
+  this.noise=LakeFireworks.vapour();
   this.twilight=LakeFireworks.surface(128,90);
   this.gradient=this.twilight.createImageData(128,90);
  }
@@ -961,7 +1013,9 @@ class LakeFireworks {
   // Silver-blue dust emerges late inside the gold chrysanthemum; the
   // shorter multi-break shells have garnet, mint and warm white clusters.
   if(pt.late){
-   if(sh?.solo||sh?.last)return pt.layer===0?[255,93,4]:[18,80,255];
+   if(pt.reprise)return pt.layer?[94,142,207]:[216,147,77];
+   if(sh?.last)return pt.layer===0?this.pigments.honey:this.pigments.ice;
+   if(sh?.solo)return pt.layer===0?[255,93,4]:[18,80,255];
    return pt.layer===0?this.pigments.brass:this.pigments.ice;
   }
   return pt.layer===0?ink:pt.layer===1?accent:pt.phase<3.65?this.pigments.copper:this.pigments.straw;
@@ -970,7 +1024,7 @@ class LakeFireworks {
   if(age-pt.split>1.32)return;
   const {x,y,r}=geo;
   const {x0,y0,z0,cx,cy,parent,spread,flash,q,bend,weight,dt,brake}=LakeFireworks.splitPoint(pt,geo,age,this.wind);
-  const shine=pt.ghost?.98:pt.late?1.37:1.49,energy=.87*flash*shine*pt.richness;
+  const shine=pt.reprise?1.18:pt.ghost?.98:pt.late?1.37:1.49,energy=.87*flash*shine*pt.richness;
   const glow=LakeFireworks.ease(dt/.116)*(1-LakeFireworks.ease((dt-.115)/.768));
   const gas=pt.ghost?.28:pt.late?.52:.34,rad=r*(.088+.236*spread)*q;
   this.halo(g,cx,cy,rad,rad*.95,colour,.258*energy+gas*glow*.41,.32);
@@ -1026,8 +1080,17 @@ class LakeFireworks {
   if(fade<.007)return;
   const warm=sm((age-.3)/1.36),cool=sm((age-2.61)/2.45);
   const shift=pt.wobble+.5,drift=this.wind*scale;
-  const green=(.215+warm*(.193+.201*shift))*(1-.41*cool);
-  const blue=(.011+warm*(.018+.047*shift))*(1-.79*cool);
+  const tint=pt.tint;
+  let red=255,green=(.215+warm*(.193+.201*shift))*(1-.41*cool);
+  let blue=(.011+warm*(.018+.047*shift))*(1-.79*cool);
+  // A brief hot start gives way to the same dye along the moving tip,
+  // the cooling trail and the light it sends into the lake.
+  if(tint){
+   const dye=sm((age-.038)/(.39+.33*shift))*(1-.79*cool);
+   red+=(tint[0]-red)*dye;
+   green+=(tint[1]/244-green)*dye;
+   blue+=(tint[2]/228-blue)*dye;
+  }
   const ember=pt.glow*open*fade*(.67+.34*sm(age/.483));
   const duration=Math.min(pt.tail,age),u0=1-Math.exp(-k*(age-duration));
   const Z=dz/840,q0=1/(1-Z*u0),q1=1/(1-Z*travel);
@@ -1043,9 +1106,11 @@ class LakeFireworks {
   const tip=ember*(pt.grains?.58:1.42)*(.83+.17*Math.sin(pt.phase+age*pt.twinkle));
   const fx=x+dx*end+bend*(age-travel/k)*q1,fy=y+dy*end+weight*(age-travel/k)*q1;
   const coalTip=tip*(1.16+.96*shift*shift);
-  this.star(fx,fy,366*coalTip,326*coalTip*(green+.17),241*coalTip*(blue+.093),pt.thick?1.41:.99);
+  if(tint)this.star(fx,fy,(red+60)*coalTip,(244*green+49)*coalTip,(228*blue+32)*coalTip,pt.thick?1.41:.99);
+  else this.star(fx,fy,366*coalTip,326*coalTip*(green+.17),241*coalTip*(blue+.093),pt.thick?1.41:.99);
   if(heat<.01)return;
   const early=sm((age-.16)/1.38),cooled=sm((age-1.46)/1.87);
+  const falloff=tint?.16:.38;
   const width=pt.thick?.62:.22,shear=pt.wobble*scale;
   // The projected lattice changes with camera scale. Cache only
   // age-independent grain data, retaining double precision on replays.
@@ -1079,26 +1144,53 @@ class LakeFireworks {
    const wing=(grain-.415)*billow+grains[idx+3]*early;
    const px=x+dx*u+bend*travelled*q+(drift+shear)*lag*.77+wing;
    const py=y+dy*u+weight*travelled*q+lag*(1.26*scale*lag+1.38*shear)+wing*.78;
-   const h=1-.38*s*early,raster=this.fine?a:a*.58;
-   const red=255*raster,g=244*raster*green*h,b=228*raster*blue*h*h;
-   this.dot(px,py,red,g,b);
+   const h=1-falloff*s*early,raster=this.fine?a:a*.58;
+   const r=red*raster,g=244*raster*green*h,b=228*raster*blue*h*h;
+   this.dot(px,py,r,g,b);
    if(pt.thick&&grain>.57){
     const radiant=grain*.49,d=width+wing;
-    this.dot(px+.46*d,py+d,red*radiant,g*radiant,b*radiant);
+    this.dot(px+.46*d,py+d,r*radiant,g*radiant,b*radiant);
    }
    if(grain>.71){
     const slag=(.236+.91*cooled)*grain;
-    this.dot(px+wing*3.7,py+billow*2.3,red*slag,g*slag*.78,b*slag*.55);
+    this.dot(px+wing*3.7,py+billow*2.3,r*slag,g*slag*.78,b*slag*.55);
    }
-   if((j&3)===1)this.deposit(px,py,255*a*.243,244*a*green*h*.243,228*a*blue*h*h*.243);
+   if((j&3)===1)this.deposit(px,py,red*a*.243,244*a*green*h*.243,228*a*blue*h*h*.243);
+  }
+ }
+ // Begin exactly on the moving strand. The little grain inherits its
+ // velocity, then a brief sideways impulse and stronger drag pull it off.
+ static fleckPoint(p,geo,t,wind){
+  const {r,scale,axisX,axisY,carry}=geo,f=p.fleck,z=r*p.z;
+  const drift=(wind+p.wobble*6)*scale,weight=geo.gravity*(1+.22*p.wobble);
+  const a=this.flight(r*p.x+z*axisX+carry,r*p.y+z*axisY-3.8*scale,z,f.delay,p.drag,weight,drift);
+  const coast=(1-Math.exp(-3.7*t))/3.7,lag=t-coast;
+  const u=f.kick*t,kick=r*(1-(1+u)*Math.exp(-u)),q=1/(1-(a.z+a.vz*coast)/840);
+  return {x:geo.x+(a.x+a.vx*coast+f.dx*kick+drift*lag)*q,
+          y:geo.y+(a.y+a.vy*coast+f.dy*kick+weight*1.83*lag)*q};
+ }
+ fleck(p,geo,age){
+  const f=p.fleck,t=age-f.delay;
+  if(t<=0||t>=f.life)return;
+  const ease=LakeFireworks.ease;
+  const heat=ease(t/.077)*(1-ease((t/f.life-.32)/.68))*(.78+.22*Math.sin(p.phase+t*p.twinkle));
+  const {x,y}=LakeFireworks.fleckPoint(p,geo,t,this.wind);
+  const red=(f.cool?315:1390)*heat,green=(f.cool?766:974)*heat,blue=(f.cool?1710:376)*heat;
+  this.star(x,y,red,green,blue,.86);
+  // Cool in place along the short excursion, never back to the origin.
+  for(let i=1;i<=7;i++){
+   const u=i/8,born=t-u*.16;
+   if(born<=0)break;
+   const past=LakeFireworks.fleckPoint(p,geo,born,this.wind),a=.56*(1-u);
+   this.dot(past.x,past.y,red*a,green*a,blue*a);
   }
  }
  // A small glowing remnant continues along the launch tangent, then
  // falls through the middle as the outer gold trails fade away.
- cinder(geo,t){
+ cinder(geo,t,life=4.62){
   const sm=LakeFireworks.ease;
-  if(t>4.62)return;
-  const {x,y,scale,carry}=geo,hot=sm(t/.06)*(1-sm((t-.06)/4.56));
+  if(t>life)return;
+  const {x,y,scale,carry}=geo,hot=sm(t/.06)*(1-sm((t-.06)/(life-.06)));
   const n=27;
   for(let i=0;i<=n;i++){
    const lag=i*.031,age=t-lag;if(age<0)break;
@@ -1183,22 +1275,26 @@ class LakeFireworks {
     life:(cold?1.13:1.99)*(.76+.78*rand()),
     drag:cold?.039+.081*rand():.076+.233*rand(),tail:1.66*(.61+.66*rand())});
   }
+  if(sh.at>this.lift){
+   for(const m of out){
+    m.fire*=.59;m.drag*=.76;
+    m.rgb[1]+=m.cold?.146:.036;if(m.cold)m.rgb[0]+=.086;
+   }
+  }
   return out;
  }
  metalRain(g,sh,geo,t){
   if(t>4.8)return;
   const sm=LakeFireworks.ease,{x,y,r,scale}=geo;
   const spray=sh.metals||(sh.metals=LakeFireworks.metals(sh));
+  const cooling=sh.at>LakeFireworks.lift?1-sm((t-2.33)/.48):1;
+  if(!cooling)return;
   // Hot air at the centre drifts long after the carrier has passed.
   // Small, differently oriented parcels catch blue light from the first
   // magnesium stars and copper light from slower falling embers.
   const lit=sm((t-.045)/.28)*(1-sm((t-.6)/1.65));
   if(g&&lit>.002){
-   const puff=this.cloud;
-   puff.clearRect(0,0,96,96);puff.drawImage(this.noise,0,0);
-   puff.globalCompositeOperation='source-in';
-   puff.fillStyle='#5986ff';
-   puff.fillRect(0,0,96,96);puff.globalCompositeOperation='source-over';
+   const puff=this.colouredSmoke(89,134,255);
    g.save();g.imageSmoothingEnabled=true;
    g.globalCompositeOperation='screen';
    for(let n=0;n<16;n++){
@@ -1220,7 +1316,7 @@ class LakeFireworks {
    const {speed:k,z,cold,rgb,life}=m;
    const ax=m.dx+z*geo.axisX,ay=m.dy+z*geo.axisY;
    const slope=Math.min(1,.83+.098*Math.abs(m.dy)+.138*Math.sin(m.phase));
-   const reach=Math.min(r*1.79,
+   const reach=Math.min(r*(sh.at>LakeFireworks.lift?1.36:1.79),
     Math.max(1,limit-17*scale)/(.001+Math.abs(ax)),
     Math.max(1,ay<0?y-geo.top-5:geo.bank-y-18*scale)*slope/(.001+Math.abs(ay)));
    const Z=z*r/840,dx=ax*reach*(1-Z),dy=ay*reach*(1-Z);
@@ -1268,7 +1364,7 @@ class LakeFireworks {
     const py=y+dy*q+pull*travelled+3.9*scale*lag*lag+spread*dust[j+1]*2.8+wiggle*q*Math.cos(phase+12*q);
     if(py>=geo.bank-1)continue;
     const f=lag/m.tail,a=m.fire*sm(lag/.038)*sm((born-.038)/.24)*(1-sm((born/life-.49)/.51))*(1-f*f)*
-     (.078+2.61*dust[j+2])*(.76+.32*Math.sin(dust[j+3]+age*18));
+     cooling*(.078+2.61*dust[j+2])*(.76+.32*Math.sin(dust[j+3]+age*18));
     const lum=(this.fine?1510:870)*a;
     // Flecks that have not yet oxidised hold a hotter yellow core
     // longer than the surrounding copper-coloured slag.
@@ -1343,7 +1439,7 @@ class LakeFireworks {
   const inner=mini?[ink,accent,ink,accent]:null;
   this.halo(g,x,y,6+spread*r*.40,6+spread*r*.4,core,pulse*.35);
   this.halo(g,x,y,r*(.47+1.18*spread),r*(.47+spread),sh.solo?LakeFireworks.gold:ink,(sh.solo?.044:.089)*light+.108*pulse,.58);
-  if(sh.solo)this.cinder(geo,t);
+  if(sh.solo)this.cinder(geo,t,sh.at>LakeFireworks.lift?3.7:4.62);
   if(sh.solo)this.metalRain(g,sh,geo,t);
   if(sh.pistils&&t<2.2)this.pistil(g,sh,geo,t);
   if(pulse>0)this.star(x,y,1682*pulse,1280*pulse,896*pulse,2.9);
@@ -1364,7 +1460,7 @@ class LakeFireworks {
    if(sheds&&age>pt.lifetime*.664)this.coals(pt,geo,age,sh.life-pt.delay,dx,dy,dz,k,bend,weight);
    if(age>=pt.lifetime)continue;
    let shade=mini?inner[j%4]:pt.layer===0?ink:pt.layer===1?accent:pt.layer===2?(j%4===1?core:ink):glacier;
-   if(sh.solo&&pt.curl)shade=pt.layer?LakeFireworks.pigments.ice:LakeFireworks.pigments.straw;
+   if(pt.reprise)shade=LakeFireworks.pigments.straw;
    if(sh.wait)shade=pt.silk?(pt.thick?champagne:ink):pt.layer===1?accent:pt.layer===2?glacier:champagne;
    if(sh.type==='tide')shade=pt.layer?accent:ink;
    if(pt.branches&&age>=pt.split&&(!this.stopping||sh.at+(pt.delay+pt.split)*sh.stretch<=this.stopTime)){
@@ -1377,12 +1473,13 @@ class LakeFireworks {
     remaining=1-ease(splitAge/coast);age=pt.split;
    }
    const p=age/pt.lifetime,travel=1-Math.exp(-age*k),fall=age-travel/k;
-   if(pt.fibre){this.fibre(pt,geo,age,travel,k,dx,dy,dz,bend,weight);continue}
+   if(pt.fibre){
+    this.fibre(pt,geo,age,travel,k,dx,dy,dz,bend,weight);
+    if(pt.fleck)this.fleck(pt,geo,age);
+    continue;
+   }
    if(pt.ghost&&age<pt.split-.116)continue;
    const perspective=1/(1-dz*travel/840);
-   // Rotating jets ride on top of the ballistic arc. The reprise has
-   // opposed spins and a gently decaying radius. The original spray,
-   // bees and tide retain their exact angle and excursion.
    const radius=pt.curl*r,omega=pt.spinRate,drag=pt.spinDrag;
    const orbit=radius?radius/(1+drag*age*age):0,angleNow=omega*age+pt.phase;
    const ox=orbit?orbit*Math.sin(angleNow):0,oy=orbit?orbit*Math.cos(angleNow):0;
@@ -1403,11 +1500,12 @@ class LakeFireworks {
    const pearl=sh.solo&&pt.silk;
    const mix=cord&&pt.silk?(pearl?.87-.43*dyed:.27*(1-dyed)):0;
    // The next layer ignites at varying depths in individual grains.
-   // A red outer shell finishes in copper, the willow sheds ruby tips.
-   const shift=sh.solo&&pt.layer===1&&!pt.curl?glacier:shade;
+   // Falling gold cools to copper while the coloured tips keep their tint.
+   const shift=sh.last?(pt.layer?LakeFireworks.pigments.ice:LakeFireworks.pigments.honey):
+    sh.solo&&pt.layer===1&&!pt.reprise?glacier:shade;
    const change=!pt.layer&&!pt.silk&&pt.phase<3.6&&(peony||willow||spark||sh.type==='plume')?
     ease((p-.388+.15*pt.wobble)/.208):0;
-   const next=sh.last?LakeFireworks.dyes[0]:accent;
+   const next=sh.last?LakeFireworks.pigments.bronze:accent;
    const red=shift[0]+change*(next[0]-shift[0]),green=shift[1]+change*(next[1]-shift[1]),blue=shift[2]+change*(next[2]-shift[2]);
    const cr=red+(255-red)*(white+amber)+(champagne[0]-red)*mix;
    const cg=green+(248-green)*white+(122-green)*amber+(champagne[1]-green)*mix;
@@ -1759,12 +1857,28 @@ class LakeFireworks {
   return {r:(57.75+r+colour[0]*base)*softness,
    g:(55.5+green+colour[1]*base)*softness,b:(66+b+colour[2]*base)*softness,softness};
  }
+ colouredSmoke(r,g,b){
+  // Rotate the smoke canvases between draws. Repainting the
+  // same canvas after every draw forces the browser to snapshot it.
+  const index=this.cloudCursor;
+  this.cloudCursor=(index+1)%32;
+  let tile=this.cloudTiles[index];
+  if(!tile){
+   const ctx=LakeFireworks.surface(96,96);
+   ctx.drawImage(this.noise,0,0);
+   // Opaque source-atop retains the original vapour alpha across colours.
+   ctx.globalCompositeOperation='source-atop';
+   tile=this.cloudTiles[index]={ctx,colour:-1};
+  }
+  const colour=r*65536+g*256+b;
+  if(tile.colour===colour)return tile.ctx;
+  tile.colour=colour;
+  tile.ctx.fillStyle='rgb('+r+','+g+','+b+')';
+  tile.ctx.fillRect(0,0,96,96);
+  return tile.ctx;
+ }
  tintCloud({r,g,b}){
-  const ctx=this.cloud;
-  ctx.clearRect(0,0,96,96);ctx.drawImage(this.noise,0,0);
-  ctx.globalCompositeOperation='source-in';
-  ctx.fillStyle='rgb('+Math.round(r)+','+Math.round(g)+','+Math.round(b)+')';
-  ctx.fillRect(0,0,96,96);ctx.globalCompositeOperation='source-over';
+  this.cloud=this.colouredSmoke(Math.round(r),Math.round(g),Math.round(b));
  }
  smoke(g,x,y,size,t,life,spin,colour,level=1,sh=null,geo=null){
   if(t<.07||t>=life)return;
@@ -1826,11 +1940,7 @@ class LakeFireworks {
   }
   const extra=sh.wait?.43:red?1.69*(1-sm((t+.13)/1.07))+.23:.171;
   const k=1/(1+power+extra),mix=(p,v)=>Math.min(244,Math.round((p+v+71)*k));
-  const q=this.cloud;
-  q.clearRect(0,0,96,96);q.drawImage(this.noise,0,0);
-  q.globalCompositeOperation='source-in';
-  q.fillStyle='rgb('+mix(er,extra*255)+','+mix(eg,red?16:41)+','+mix(eb,red?19:47)+')';
-  q.fillRect(0,0,96,96);q.globalCompositeOperation='source-over';
+  const q=this.colouredSmoke(mix(er,extra*255),mix(eg,red?16:41),mix(eb,red?19:47));
   const height=geo.bank-geo.y,coefficient=(.27+.25*sm(power)+(red?.424*(1-sm((t+.08)/.71)):0))*this.intensity*geo.air;
   const count=sh.r>110?23:15;
   g.save();g.globalCompositeOperation='source-over';g.imageSmoothingEnabled=true;
@@ -2136,7 +2246,7 @@ class LakeFireworks {
   for(let k=768;k<field.length-768;k++)field[k]=(scratch[k-768]+2*scratch[k]+scratch[k+768])*.25;
   const wide=this.lakeScatter();
   const {lake,time,ox,W,s}=view,basis=lake?lake.field:LakeSurface.prepare();
-  const {table,falloff}=basis,free=basis.bank,light=this.light;
+  const {table,falloff}=basis,light=this.light;
   const left=Math.max(0,Math.floor((-ox/s-9)/3));
   const right=Math.min(320,Math.ceil(((W-ox)/s+9)/3));
   // Keep the diffuse return over the whole lake. Only cull the much
@@ -2170,11 +2280,13 @@ class LakeFireworks {
   }
   this.sheenWords.fill(0xff000000);
   for(let j=1;j<127;j++){
-   const depth=j/128,offset=(344+j)*3840,bank=falloff[j],Y=j/3+1;
+   // The daylight refraction guard spans entire clumps. Here the sky
+   // remains visible in the gaps, right up to the actual waterline.
+   const depth=j/128,offset=(344+j)*3840,bank=falloff[j]*sm((128-j)/9),Y=j/3+1;
    const near=sm((depth-.46)/.55),far=1-sm(depth/.51),mid=1-far-near;
    for(let i=left;i<right;i++){
     const id=j*320+i,k=id*8,idx=i*3;
-    const mask=free[id]*bank;
+    const mask=bank;
     if(mask<=.0001){
      row[idx]=row[idx+1]=row[idx+2]=0;
      const p=i*4;crests[p]=crests[p+1]=crests[p+2]=crests[p+3]=0;continue
@@ -2281,6 +2393,52 @@ class LakeFireworks {
     r0=r;g0=g;b0=b;
    }
   }
+  this.lightReeds(ambient,left,right);
+ }
+ // Recover the stems and sunlit fibres from the ungraded painting. The
+ // broad sunset bands have little local chroma contrast. Keep only
+ // narrow edges and deep stalks, at the original one-pixel resolution.
+ compileReeds(pixels){
+  const plate=[],sm=LakeFireworks.ease;
+  const warmth=k=>pixels[k]-pixels[k+2];
+  for(let y=443;y<472;y++){
+   const root=sm((y-464)/8);
+   for(let x=0;x<960;x++){
+    const k=(y*960+x)*4;
+    const a=warmth(k-4*Math.min(x,3)),b=warmth(k+4*Math.min(959-x,3));
+    const contrast=warmth(k)-.25*(a+b+warmth(k-11520)+warmth(k+11520));
+    const stem=sm((111-pixels[k+2])/29)*sm((104-pixels[k+1])/38);
+    const plume=sm((contrast-12)/46)*sm((warmth(k)-1)/42);
+    const coverage=Math.max(stem,plume,root*sm((119-pixels[k+2])/29));
+    if(coverage<.025)continue;
+    const albedo=sm((pixels[k]*.47+pixels[k+1]*.4+pixels[k+2]*.13-48)/119);
+    plate.push(k,.93*coverage,albedo,Math.max(-1,Math.min(1,(b-a)/90)));
+   }
+  }
+  this.reedPlate=new Float32Array(plate);
+ }
+ // Occlude both the broad reflection and the displaced fine crests
+ // after interpolation. The stems catch a softer, directional return.
+ lightReeds(water,left,right){
+  const plate=this.reedPlate;
+  if(!plate)return;
+  const light=this.light,glint=this.sheen,field=this.flux;
+  for(let i=0;i<plate.length;i+=4){
+   const k=plate[i],x=(k>>2)%960,column=x/3|0;
+   if(column<left||column>=right)continue;
+   const cover=plate[i+1],fibre=plate[i+2],slope=plate[i+3];
+   const base=2*(k-344*3840);
+   const j=37*729+(x/12|0)*9;
+   for(let c=0;c<3;c++){
+    const wet=water[column*9+6+c];
+    const side=field&&this.lights.length?Math.max(0,field[j+c]+slope*field[j+3+c]):0;
+    const incident=wet*(.24+.52*fibre)+side*(.036+.22*fibre);
+    const bounce=incident/(1+incident/83);
+    light[k+c]+=cover*(bounce-light[k+c]);
+    glint[base+c]*=1-cover;
+    glint[base+3840+c]*=1-cover;
+   }
+  }
  }
  // Estimate the radiating centre of the *surviving* hot grains. A willow
  // first lights the canopy above the burst, then the clouds below it.
@@ -2328,7 +2486,8 @@ class LakeFireworks {
   // many more samples. Its longer lines do not imply a stronger blast.
   const impulse=sh.wait?2.23*flash+1.49*opening+.27*after:sh.solo?(1.24*flash+1.64*opening+.119*after)*(1-.64*sm((t-.71)/1.88)):
    .365*flash+.87*opening+.236*after+.135*secondary;
-  const breakEnergy=this.stopping&&sh.at>this.stopTime?0:impulse;
+  const rainbow=sh.solo&&sh.at>LakeFireworks.lift;
+  const breakEnergy=this.stopping&&sh.at>this.stopTime?0:impulse*(rainbow?.68:sh.last?.75:1);
   const ruby=sh.wait||sh.solo||sh.last||sh.type==='stars'||sh.type==='orchid';
   const strength=((sh.wait?.158:ruby?.271:.109)*rise+breakEnergy*Math.sqrt(sh.r/108))*this.intensity*Math.sqrt(geo.air);
   if(strength<.001)return;
@@ -2336,7 +2495,8 @@ class LakeFireworks {
   const base=f===1?ink:f===0?LakeFireworks.gold:ink.map((v,i)=>LakeFireworks.gold[i]*(1-f)+v*f);
   const tint=sh.wait?.042:sh.type==='stars'?.32:sh.type==='tide'?.21:.096;
   const flame=sm((t-.28)/1.28)*(1-sm((t-2.8)/2.31));
-  const ember=sh.solo?[255,97+29*flame,7+23*flame]:base.map((v,i)=>v+(accent[i]-v)*tint*f);
+  const ember=rainbow?[230-44*flame,102+23*flame,42+108*flame]:
+   sh.solo?[255,97+29*flame,7+23*flame]:base.map((v,i)=>v+(accent[i]-v)*tint*f);
   const spark=ruby&&f<1?ember.map((v,i)=>[255,15,26][i]*(1-f)+v*f):ember;
   const color=sh.solo||sh.wait||sh.last?spark:LakeFireworks.returnLight(spark,geo.z,t);
   const {x,y}=LakeFireworks.emission(sh,geo,t,this.wind);
@@ -2391,6 +2551,26 @@ class LakeFireworks {
   const inv=energy>0?1/energy:0;
   return {r:r*inv,g:g*inv,b:b*inv,x:lx*inv,y:ly*inv,level:1-Math.exp(-energy*1.69),left,right,up};
  }
+ // Tiny moving objects are composited above the shaded landscape. Reuse
+ // the near-bank irradiance row, including the gaps between light sources.
+ detailExposure(x){
+  if(!this.dim)return 1;
+  const dark=1-.59*this.dim;
+  if(!this.lights.length||!this.flux)return dark;
+  const u=Math.min(79.999,Math.max(0,x/12)),i=Math.floor(u);
+  const j=37*729+i*9,f=this.flux;
+  const a=f[j]*.28+f[j+1]*.57+f[j+2]*.15;
+  const b=f[j+9]*.28+f[j+10]*.57+f[j+11]*.15;
+  const light=a+(b-a)*(u-i);
+  return dark+.52*this.dim*light/(light+78);
+ }
+ bladeColour(x,plume){
+  const p=this.sampleLight(x),amount=p.level*(plume?.39:.25);
+  const r=plume?164:72,g=plume?107:54,b=plume?119:79;
+  return 'rgb('+Math.round(r*(1-.6*this.dim)+amount*p.r)+','+
+   Math.round(g*(1-.55*this.dim)+amount*p.g)+','+
+   Math.round(b*(1-.44*this.dim)+amount*p.b)+')';
+ }
  shadowX(x,sun){
   const p=this.sampleLight(x);
   const solar=.82*(1-this.dim)+.115;
@@ -2404,6 +2584,7 @@ class LakeFireworks {
   this.baseCanvas=landscape;
   const w=320,h=180,ctx=this.diffuse=LakeFireworks.surface(w,h);
   const bytes=landscape.getContext('2d').getImageData(0,0,960,540).data;
+  this.compileReeds(bytes);
   this.wash=ctx.createImageData(w,h);
   const relief=this.relief=new Float32Array(w*h*4);
   const lum=(x,y)=>{
@@ -2613,10 +2794,10 @@ class LakeFireworks {
   for(let j=first;j<180;j++){
    const y=j*3+1.5,f=y/12,q=f|0,sy=f-q;
    const ground=y>=432;
-   const lip=ground?LakeFireworks.ease((y-436)/39):1-LakeFireworks.ease((y-339)/33);
+   const lip=ground?LakeFireworks.ease((y-455)/21):1-LakeFireworks.ease((y-339)/33);
    if(lip===0)continue;
    for(let m=0,a=q*729;m<729;m++,a++)line[m]=F[a]+(F[a+729]-F[a])*sy;
-   const bounce=ground?.135:.39,ratio=ground?1.14:1.27,cap=ground?115:142,plume=j<116&&fog?this.intensity*lip:0;
+   const bounce=ground?.135:.39,ratio=ground?1.14:1.27,cap=ground?111:139,plume=j<116&&fog?this.intensity*lip:0;
    for(let i=start,k=(j*320+start)*4;i<end;i++,k+=4){
     const p=(i>>2)*9,t=(i&3)*.25+.125;
     const nx=normals[k],ny=normals[k+1];
@@ -2641,7 +2822,7 @@ class LakeFireworks {
  }
  // Optical bloom is derived from the live radiance of individual sparks,
  // including particles in motion. No static flare pasted at the burst centre.
- bloom(g,left,right){
+ bloom(g,left,right,exposure=this.intensity){
   if(!this.glow)this.glow=[2,4,8].map(q=>LakeFireworks.surface(960/q,344/q));
   const l=Math.floor(left/8)*8,r=Math.ceil(right/8)*8,w=r-l;
   let input=this.layer.canvas,q=1;
@@ -2650,7 +2831,9 @@ class LakeFireworks {
    target.drawImage(input,l/q,0,w/q,344/q,l/(q*2),0,w/(q*2),344/(q*2));
    q*=2;input=target.canvas;
    const clip=l>0?1:0,last=r<960?1:0;
-   g.globalAlpha=this.intensity*(q===2?.813:q===4?.438:.218);
+   // Broad haloes overlap before the sharp cores do. Retain headroom
+   // in that diffuse component while keeping single sparks crisp.
+   g.globalAlpha=exposure*(q===2?.813:q===4?.438:.218)*(1-this.glareLoad*(q===2?.12:.22));
    g.drawImage(input,l/q+clip,0,w/q-clip-last,344/q,l+clip*q,0,w-(clip+last)*q,344);
   }
   g.restore();
@@ -2710,11 +2893,19 @@ class LakeFireworks {
   // A luminous cloud of overlapping shells uses up the shoulder of
   // the response. Reserve a little room on neutral intersections only.
   // Integrate smoothly over flight age, independently of frame rate.
-  let luminousLoad=0;
+  let luminousLoad=0,closing=0;
   for(const {sh,age,geo} of active){
    if(age>0&&age<sh.life)luminousLoad+=sm(age/.26)*(1-sm((age-.45)/2.32))*geo.air;
+   // The two large single shells overlap themselves. Protect the bright
+   // intersections during expansion and release before the embers fade.
+   if((sh.last||sh.solo&&sh.at>FX.lift)&&age>0&&(!this.stopping||sh.at<=this.stopTime)){
+    const peak=sh.last?1:1+.64*(1-sm((age-.94)/.61));
+    closing=Math.max(closing,peak*sm(age/.14)*(1-sm((age-(sh.last?3.46:2.28))/1.22)));
+   }
   }
-  this.neutralReserve=41*sm((luminousLoad-1.16)/4.1);
+  this.glareLoad=Math.max(sm((luminousLoad-1.16)/4.1),.60*closing);
+  const exposure=this.intensity*(1-.095*closing);
+  this.neutralReserve=49*this.glareLoad;
   this.extinction(active);
   active.sort((a,b)=>b.geo.z-a.geo.z);
   for(const {sh,geo,age,ink,accent} of active){
@@ -2750,7 +2941,7 @@ class LakeFireworks {
   // Light from the expanding stars can outlive the initial flash. Expose
   // it once per frame after the smoke pass so changing depth order cannot
   // change which shells receive this return. Limit the combined peak.
-  const gain=this.intensity*1.37/(1+.72*power);
+  const gain=exposure*1.37/(1+.72*power);
   for(const src of fill){src.strength*=gain;this.lights.push(src)}
   this.illuminate(g,view);this.occlude(g);this.pondReceiver(g,world);
   if(this.x1>=this.x0||this.lights.length||this.dirty){
@@ -2759,15 +2950,15 @@ class LakeFireworks {
    this.expose(L,R,-view.oy/view.s-10);
    this.layer.putImageData(this.image,0,0,L,0,R-L,472);
    this.shadePond(this.layer,1);
-   this.bloom(g,L,R);
-   g.globalAlpha=this.intensity;g.imageSmoothingEnabled=true;
+   this.bloom(g,L,R,exposure);
+   g.globalAlpha=exposure;g.imageSmoothingEnabled=true;
    g.globalCompositeOperation='screen';
    if(this.fine){
     const n=R-L;
     // The narrow luminous core and its wider diffraction skirt fall on
     // different portions of the film response. Preserve the brilliant core
     // against illuminated cloud without bleaching its coloured fringe.
-    g.globalAlpha=this.intensity*.609;
+    g.globalAlpha=exposure*.609;
     g.drawImage(this.layer.canvas,L,0,n,344,L,0,n,344);
     const {l,r,t:top,b}=this.exposed,w=r-l,h=b-top;
     if(w>0&&h>0){
@@ -2775,10 +2966,10 @@ class LakeFireworks {
      // The core shares finite channel headroom with its illuminated
      // background and diffraction skirt. Additive 8-bit compositing here
      // used to clip overlapping cyan stars to white on high-DPI canvases.
-     g.globalCompositeOperation='screen';g.globalAlpha=this.intensity;
+     g.globalCompositeOperation='screen';g.globalAlpha=exposure;
      g.drawImage(this.fine.canvas,l,top,w,h,l*.5,top*.5,w*.5,h*.5);
     }
-    g.globalAlpha=this.intensity;g.globalCompositeOperation='screen';
+    g.globalAlpha=exposure;g.globalCompositeOperation='screen';
     g.drawImage(this.layer.canvas,L,344,n,128,L,344,n,128);
    }else g.drawImage(this.layer.canvas,L,0,R-L,472,L,0,R-L,472);
    if(this.sheen&&(this.x1>=this.x0||this.lights.length)){

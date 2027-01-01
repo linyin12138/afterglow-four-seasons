@@ -126,9 +126,9 @@ class SeasonPanorama {
   if(this.base&&this.amount<1)this.base.flowerTops(g,v,1-this.amount);
   this.worlds[0].flowerTops(g,v,this.amount,x=>SeasonPanorama.weights((x-this.left)/this.width)[0]);
  }
- weather(g,v){const weatherKey=this.viewKey+'|'+this.amount.toFixed(3)+'|'+Math.round(this.worlds[0].time*120)+'|'+(this.base?.clock.rain||0).toFixed(2);if(weatherKey===this.weatherKey){g.drawImage(this.weatherCanvas,v.ox,v.oy,960*v.s,540*v.s);return;}this.weatherKey=weatherKey;const out=this.weatherG,q=this.scratchG;out.clearRect(0,0,960,540);out.globalCompositeOperation='lighter';
-  if(this.base&&this.amount<1){q.clearRect(0,0,960,540);this.base.weather(q,{W:960,H:540,ox:0,oy:0,s:1});out.globalAlpha=1-this.amount;out.drawImage(this.scratch,0,0);}
-  out.globalAlpha=this.amount;for(let i=0;i<4;i++){const {x,w}=this.bands?.[i]||{x:0,w:960};q.clearRect(x,0,w,540);this.worlds[i].weather(q,{W:960,H:540,ox:0,oy:0,s:1});this.mask(i);out.drawImage(this.scratch,x,0,w,540,x,0,w,540);}out.globalAlpha=1;out.globalCompositeOperation='source-over';g.drawImage(this.weatherCanvas,v.ox,v.oy,960*v.s,540*v.s);
+ weather(g,v){const weatherKey=this.viewKey+'|'+this.amount.toFixed(3)+'|'+Math.round(this.worlds[0].time*120)+'|'+(this.base?.clock.rain||0).toFixed(2);if(!v.show&&weatherKey===this.weatherKey){g.drawImage(this.weatherCanvas,v.ox,v.oy,960*v.s,540*v.s);return;}this.weatherKey=v.show?null:weatherKey;const out=this.weatherG,q=this.scratchG;out.clearRect(0,0,960,540);out.globalCompositeOperation='lighter';
+  if(this.base&&this.amount<1){q.clearRect(0,0,960,540);this.base.weather(q,{W:960,H:540,ox:0,oy:0,s:1,show:v.show});out.globalAlpha=1-this.amount;out.drawImage(this.scratch,0,0);}
+  out.globalAlpha=this.amount;for(let i=0;i<4;i++){const {x,w}=this.bands?.[i]||{x:0,w:960};q.clearRect(x,0,w,540);this.worlds[i].weather(q,{W:960,H:540,ox:0,oy:0,s:1,show:v.show});this.mask(i);out.drawImage(this.scratch,x,0,w,540,x,0,w,540);}out.globalAlpha=1;out.globalCompositeOperation='source-over';g.drawImage(this.weatherCanvas,v.ox,v.oy,960*v.s,540*v.s);
  }
 }
 if(typeof module!=='undefined')module.exports={SeasonPanorama,SeasonReveal,SceneProjection};else Object.assign(window,{SeasonPanorama,SeasonReveal,SceneProjection,SceneSurface});

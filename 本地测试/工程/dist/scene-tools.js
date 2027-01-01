@@ -1,7 +1,12 @@
 'use strict';
 // WebKit exposes prefixed element, exit and change events as a set.
-function sceneFullscreenElement(){return document.fullscreenElement||document.webkitFullscreenElement||null;}
-function sceneRequestMethod(){return document.documentElement.requestFullscreen||document.documentElement.webkitRequestFullscreen;}
+// Embedded browsers can deny even reading the native fullscreen API.
+function sceneFullscreenElement(){
+ try{return document.fullscreenElement||document.webkitFullscreenElement||null}catch{return null}
+}
+function sceneRequestMethod(){
+ try{return document.documentElement.requestFullscreen||document.documentElement.webkitRequestFullscreen}catch{return null}
+}
 async function leaveSceneFullscreen(){
  const fn=document.exitFullscreen||document.webkitExitFullscreen;
  if(sceneFullscreenElement()&&fn)await fn.call(document);

@@ -329,7 +329,7 @@ class ButterflyLife{
    g.fillStyle='#302338';g.fillRect(-.78,-3.3,1.56,7.2);
    g.fillRect(-1,-3,2,1.4);g.fillStyle='#d6c2a8';g.fillRect(-.56,-3.1,.75,1.2);
  }
- drawVisitors(g,{ox,oy,s},front=false){
+ drawVisitors(g,{ox,oy,s,show},front=false){
   if(!this.visitors.length)return;
   for(const f of this.visitors){
    if(f.alpha<.015||(front&&f.y<503))continue;
@@ -338,7 +338,7 @@ class ButterflyLife{
    if(front){
     g.beginPath();g.rect(ox,oy+510*s,960*s,30*s);g.clip();
    }
-   g.globalAlpha=f.alpha*.99;
+   g.globalAlpha=f.alpha*.99*(show?show.detailExposure(f.x):1);
    g.translate(px,py);g.rotate(f.roll);g.scale(scale,scale);
    ButterflyLife.paintWings(g,f.variant,f.light,f.roll,f.spread);
    g.restore();
@@ -409,14 +409,15 @@ class ButterflyLife{
    b.alpha=ease(t/.8)*ease((departure+b.exit-t)/1.8)*(b.manual?1:spring);
   }
  }
- draw(g,{ox,oy,s,resolution=1},behind=false){
+ draw(g,{ox,oy,s,resolution=1,show},behind=false){
   if(!this.flock.length)return;
   for(const b of this.flock){
    if(b.alpha<.02||!!b.behind!==behind)continue;const t=b.age,atRest=b.state==='rest'||b.state==='rail';
    const flap=.54+.43*Math.sin(6.283*b.pulse*t+b.phase+Math.sin(t*4));
    const [light,shadow]=ButterflyLife.hues[b.hue],size=s*b.scale;
    const x=Math.round((ox+b.x*s)*resolution)/resolution,y=Math.round((oy+b.y*s)*resolution)/resolution;
-   g.save();g.translate(x,y);g.scale(size,size);g.globalAlpha=b.alpha*.92;
+   const exposure=show?show.detailExposure(b.x):1;
+   g.save();g.translate(x,y);g.scale(size,size);g.globalAlpha=b.alpha*.92*exposure;
    if(b.kind==='idle'||b.kind==='seated'){
     // The same insect coasts in, perches and leaves. Its feet stay put
     // while the wrist of each wing flexes independently about the thorax.
@@ -434,7 +435,7 @@ class ButterflyLife{
     const spread=open*(1-rail)+rail*(.45+.15*Math.cos(phase));
     const turn=tilt*(1-rail)+rail*b.dir*.26;
     const light=b.quiet?.73:ease(.14+.76*spread+(1-near)*.13*Math.cos(t*1.49+p+turn));
-    g.globalAlpha=b.alpha*.89;
+    g.globalAlpha=b.alpha*.89*exposure;
     g.translate(0,-1.13*rail);g.rotate(turn);g.scale(.192,.181);
     ButterflyLife.paintWings(g,seat?'pearl':'rose',light,turn,spread,seat?0:near);
     g.restore();continue;

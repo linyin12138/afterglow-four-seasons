@@ -130,3 +130,46 @@ test('jitter and a long frame shared by both clocks preserve the queued attack',
  assert(!cancelled(arriving));
  assert.equal(reports().length,1);
 });
+
+test('a failed audio node cannot interrupt the next animation frame',async()=>{
+ const {sound,fx,ctx,arriving}=await setup();
+ let failures=0;sound.problem=()=>failures++;
+ const makeSource=ctx.createBufferSource;
+ ctx.createBufferSource=()=>{throw Error('audio device interrupted')};
+ fx.elapsed+=.85;ctx.currentTime+=.85;
+ assert.doesNotThrow(()=>sound.tick(fx));
+ assert(!sound.active&&fx.active&&arriving.until<=ctx.currentTime+.055);
+ sound.tick(fx);assert.equal(failures,1);
+ ctx.createBufferSource=makeSource;
+ await sound.play(fx);
+ assert(sound.active&&sound.voices.size>0,'retry should resume at current scene time');
+ sound.stop();
+});
+
+test('activity resume survives unsupported or blocked Web Audio',async()=>{
+ for(const resume of [undefined,()=>{throw Error('blocked')},async()=>{throw Error('blocked')}]){
+  const {sound,fx,ctx}=await setup();
+  let failures=0;sound.problem=()=>failures++;
+  sound.pause();ctx.resume=resume;
+  assert.doesNotThrow(()=>sound.resume());
+  await Promise.resolve();
+  assert(!sound.active&&fx.active);assert.equal(failures,1);
+ }
+});
+
+test('late resume rejection cannot mute a newer launch',async()=>{
+ const {sound,fx,ctx}=await setup();
+ let reject;sound.pause();
+ ctx.resume=()=>new Promise((_,fail)=>{reject=fail});
+ sound.resume();sound.stop();
+ ctx.resume=async()=>{};await sound.play(fx);
+ reject(Error('denied on earlier attempt'));await Promise.resolve();
+ assert(sound.active&&sound.voices.size>0);sound.stop();
+});
+
+test('an unavailable stop method disconnects the pending attack without throwing',async()=>{
+ const {sound,arriving}=await setup();
+ arriving.stop=()=>{throw Error('already stopped')};
+ assert.doesNotThrow(()=>sound.stop());
+ assert(!sound.active&&cancelled(arriving));
+});

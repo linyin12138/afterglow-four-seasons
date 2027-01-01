@@ -312,6 +312,7 @@ class SeasonWorld {
  }
  weather(g,v){const c=this.clock,{ox,oy,s}=v,t=this.time,detail=this.reduced?.55:this.detail,
    drift=this.windDistance,res=v.resolution||1,snap=x=>Math.round(x*res)/res;
+  const show=v.show;
   g.save();g.translate(ox,oy);g.scale(s,s);
   if(c.summer>.01&&this.ecology&&typeof WaterLotus!=='undefined')
    WaterLotus.reflection(g,this.ecology.model,this.reduced?0:t,c.summer*(1-c.ice));
@@ -333,12 +334,14 @@ class SeasonWorld {
    for(let i=0;i<Math.ceil(this.fx.petals.length*detail);i++){
     const p=this.fx.petals[i],turn=t*.88+p.phase;
     const x=(p.x+t*3+drift*5+Math.sin(t*.5+p.phase)*5)%960,y=391+((p.y*.24+t*3.3)%143);
+    if(show)g.globalAlpha=bloom*.75*show.detailExposure(x);
     g.fillStyle=i%2?'#e4b0c2':'#efcbd0';
     g.beginPath();g.ellipse(x,y,i%3?1.16:1.43,.44+.27*Math.abs(Math.sin(turn)),.74*Math.cos(turn),0,Math.PI*2);g.fill();
    }
    g.globalAlpha=1;
   }
   if(c.rain>.015){
+   if(show)g.globalAlpha=show.detailExposure(480);
    const fall=c.weights[2];
    g.lineWidth=.68+.17*fall;
    g.strokeStyle='rgba(216,223,240,'+(c.rain*(.46+.47*fall))+')';
@@ -349,6 +352,7 @@ class SeasonWorld {
     g.moveTo(x,y);g.lineTo(x+.45+c.wind*1.66,y+1.4+p.depth*(2.36+fall*4.6));
    }
    g.stroke();
+   g.globalAlpha=1;
    const water=(1-Math.min(1,c.ice/.65))**2;
    if(water>.001&&!this.reduced){
     g.lineWidth=.68;g.strokeStyle='#f2e2d7';
@@ -357,6 +361,7 @@ class SeasonWorld {
      const x=(p.x+n*157.81)%960,y=352+(p.y*.19+n*41.17)%108;
      const size=(.4+.6*(y-344)/128)*(.35+6.3*(1-(1-age)**2));
      g.globalAlpha=Math.min(1,age*9)*(1-age)**1.35*c.rain*water*.59;
+     if(show)g.globalAlpha*=show.detailExposure(x);
      g.beginPath();g.ellipse(x,y,size,size*.28,0,0,Math.PI*2);g.stroke();
     }
     g.globalAlpha=1;
@@ -379,6 +384,7 @@ class SeasonWorld {
     const angle=.74*wobble+.31*yaw,cx=Math.cos(angle),sy=Math.sin(angle);
     const dx=cx*len,dy=sy*len,bx=-sy*w,by=cx*w;
     g.globalAlpha=v*(.46+.54*d);g.fillStyle=colours[(i+cycle)%7];
+    if(show)g.globalAlpha*=show.detailExposure(x);
     g.beginPath();g.moveTo(x-dx,y-dy);g.quadraticCurveTo(x+bx*1.56,y+by*1.56,x+dx,y+dy);
     g.quadraticCurveTo(x-bx*1.28,y-by*1.28,x-dx,y-dy);g.fill();
     if(d>.54){
@@ -407,6 +413,7 @@ class SeasonWorld {
     const y=(p.y+t*(2.71+6.6*d*d)+Math.sin(t*.43+p.phase)*1.05)%532-16;
     const size=d>.91?1.48:d>.66?1:.68;
     g.globalAlpha=a*(.17+.55*d*d)*Math.min(1,Math.max(0,(514-y)/16))*(.88+.12*Math.cos(p.phase+t*1.9));
+    if(show)g.globalAlpha*=show.detailExposure(x);
     g.beginPath();g.ellipse(x,y,size*.59,size*(.65+.21*d),.28*Math.cos(p.phase+t*.54),0,Math.PI*2);g.fill();
    }
    g.globalAlpha=1;
