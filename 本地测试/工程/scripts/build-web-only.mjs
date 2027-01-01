@@ -7,7 +7,7 @@ import {spawnSync} from 'node:child_process';
 const root=fileURLToPath(new URL('../',import.meta.url)), src=path.join(root,'public-site');
 const dst=path.join(root,'public-web'),dist=path.join(dst,'dist');
 if(fs.existsSync(dst))throw Error('Move the last public-web build before generating the next one');
-const href='https://github.com/linyin12138/afterglow-four-seasons/releases/download/v2027.01.01/afterglow-wallpaper-x64.zip';
+const href='https://github.com/linyin12138/afterglow-four-seasons/releases/download/v2027.01.02/afterglow-wallpaper-x64.zip';
 const metadata=JSON.parse(fs.readFileSync(path.join(src,'manifest.json'),'utf8'));
 fs.mkdirSync(path.join(dst,'scripts'),{recursive:true});
 for(const f of ['build-bundle.mjs','serve.mjs'])fs.copyFileSync(path.join(src,'scripts',f),path.join(dst,'scripts',f));

@@ -2,7 +2,7 @@
 
 沿湖岸走到长椅旁，坐下等一会儿。也许小猫会跳上膝头，也许身边会有人陪你看完这场日落。
 
-**[国内站](https://afterglow-four-seasons-cn.deed.page/)**　·　**[GPT 站](https://afterglow-four-seasons-9c72.lin-yue.chatgpt.site/)**　·　[离线游玩](https://github.com/linyin12138/afterglow-four-seasons/releases/download/v2027.01.01/afterglow-offline.zip)　·　[八章图文指南](图文指南/README.md)　·　[全部下载与版本记录](https://github.com/linyin12138/afterglow-four-seasons/releases)
+**[国内站](https://afterglow-four-seasons-cn.deed.page/)**　·　**[GPT 站](https://afterglow-four-seasons-9c72.lin-yue.chatgpt.site/)**　·　[离线游玩](https://github.com/linyin12138/afterglow-four-seasons/releases/download/v2027.01.02/afterglow-offline.zip)　·　[八章图文指南](图文指南/README.md)　·　[全部下载与版本记录](https://github.com/linyin12138/afterglow-four-seasons/releases)
 
 ![落日下的湖岸、长椅和一束气球](图文指南/images/cover.png)
 
@@ -16,29 +16,31 @@
 | 一起看夕阳 | 在人物卡里选一位伙伴。试试最后的剪影，再回长椅坐下。 |
 | 留住此刻 | 点右上角「…」保存画面。也可以切换到四季同屏，看同一朵云下的四种湖面。 |
 
-## 湖畔烟花 · 2027 年 1 月 1 日
+## 湖畔烟花 · 2027 年 1 月 2 日
 
 点右上角 **「…」→「播放湖畔烟花」**。手机横屏看得更完整。演出有闪光和爆响，可以单独关闭烟花声，也可以随时选「停止湖畔烟花」。
 
 ![彩虹尾焰还在向外舒展，第二层烟花从中间亮起，湖面泛出细碎的光](图文指南/实景/duet.jpg)
 
-[看最后 15 秒，有声 MP4](https://github.com/linyin12138/afterglow-four-seasons/releases/download/v2027.01.01/afterglow-crown.mp4)　·　[看这次改了什么](更新记录.md)
+[看最后 15 秒，有声 MP4](https://github.com/linyin12138/afterglow-four-seasons/releases/download/v2027.01.02/afterglow-crown.mp4)　·　[看这次改了什么](更新记录.md)
 
 全场 **76 秒，109 发**。第 28 秒，湖面会先安静下来。第 32 秒，几颗闪点升空，短暂消失后在第 36.5 秒重新亮起。
 
+第 **56–60.75 秒** 是整场最密集的一轮。新版把星点和光照计算分给浏览器的后台线程，给湖面的倒影、近处的人物和触控操作留出更多时间。烟花的数量、声场和演出节奏都保留了下来。[查看帧率对照和测试条件](更新记录.md)
+
 倒数第二颗在第 **62.12 秒** 炸开。七种颜色沿着成簇的尾丝散开，34 粒碎火从中偏飞。主花还亮着，内部已经陆续绽开 29 处小烟花。第 **68.60 秒**，最后一颗蜜金垂柳向两侧垂落，冰蓝色的亮点从柳丝间慢慢消退。
 
-这次也收低了云层与水面的强光。看烟花时可以把视线移到近处，看看岸边芦苇、气球和细绳是怎么随着火光明暗变化的。
+看烟花时可以把视线移到近处，看看岸边芦苇、气球和细绳是怎么随着火光明暗变化的。
 
 ## 下载哪一个
 
 | 用途 | 下载 | 打开方式 |
 | --- | --- | --- |
-| 在电脑上离线看 | [单页离线版](https://github.com/linyin12138/afterglow-four-seasons/releases/download/v2027.01.01/afterglow-offline.zip) | 解压后用浏览器打开 `余晖-离线预览.html`。 |
-| 设为 Windows 动态壁纸 | [Windows x64](https://github.com/linyin12138/afterglow-four-seasons/releases/download/v2027.01.01/afterglow-wallpaper-x64.zip) | 完整解压后运行「启动余晖壁纸.exe」。适用 Windows 10 / 11 x64，需要 WebView2，程序未签名。 |
-| 看图了解玩法和制作 | [PDF](https://github.com/linyin12138/afterglow-four-seasons/releases/download/v2027.01.01/afterglow-guide.pdf) · [Word](https://github.com/linyin12138/afterglow-four-seasons/releases/download/v2027.01.01/afterglow-guide.docx) · [全部配图和文档](https://github.com/linyin12138/afterglow-four-seasons/releases/download/v2027.01.01/afterglow-guide.zip) | 在手机上可直接阅读[网页版图文指南](图文指南/README.md)。 |
-| 查看原画、代码或手动触发彩蛋 | [完整工程](https://github.com/linyin12138/afterglow-four-seasons/releases/download/v2027.01.01/afterglow-complete.zip) | 包含正式版、本地测试版、图文指南、源素材与构建工具。 |
-| 自己托管网页 | [站内下载版](https://github.com/linyin12138/afterglow-four-seasons/releases/download/v2027.01.01/afterglow-public.zip) · [轻量网页版](https://github.com/linyin12138/afterglow-four-seasons/releases/download/v2027.01.01/afterglow-web.zip) | 解压后从 `index.html` 所在层部署。两种包的区别见[部署说明](开发与部署.md#部署静态网站)。 |
+| 在电脑上离线看 | [单页离线版](https://github.com/linyin12138/afterglow-four-seasons/releases/download/v2027.01.02/afterglow-offline.zip) | 解压后用浏览器打开 `余晖-离线预览.html`。 |
+| 设为 Windows 动态壁纸 | [Windows x64](https://github.com/linyin12138/afterglow-four-seasons/releases/download/v2027.01.02/afterglow-wallpaper-x64.zip) | 完整解压后运行「启动余晖壁纸.exe」。适用 Windows 10 / 11 x64，需要 WebView2，程序未签名。 |
+| 看图了解玩法和制作 | [PDF](https://github.com/linyin12138/afterglow-four-seasons/releases/download/v2027.01.02/afterglow-guide.pdf) · [Word](https://github.com/linyin12138/afterglow-four-seasons/releases/download/v2027.01.02/afterglow-guide.docx) · [全部配图和文档](https://github.com/linyin12138/afterglow-four-seasons/releases/download/v2027.01.02/afterglow-guide.zip) | 在手机上可直接阅读[网页版图文指南](图文指南/README.md)。 |
+| 查看原画、代码或手动触发彩蛋 | [完整工程](https://github.com/linyin12138/afterglow-four-seasons/releases/download/v2027.01.02/afterglow-complete.zip) | 包含正式版、本地测试版、图文指南、源素材与构建工具。 |
+| 自己托管网页 | [站内下载版](https://github.com/linyin12138/afterglow-four-seasons/releases/download/v2027.01.02/afterglow-public.zip) · [轻量网页版](https://github.com/linyin12138/afterglow-four-seasons/releases/download/v2027.01.02/afterglow-web.zip) | 解压后从 `index.html` 所在层部署。两种包的区别见[部署说明](开发与部署.md#部署静态网站)。 |
 
 ## 手机上遇到问题
 

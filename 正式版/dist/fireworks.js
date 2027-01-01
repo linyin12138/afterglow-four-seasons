@@ -229,6 +229,7 @@ class LakeFireworks {
  // assets, or Math.random calls inside the paint loop.
  start(seed=(Math.random()*4294967296)>>>0){
   if(this.active){this.stopping=false;return}
+  this.seed=seed;
   const random=LakeFireworks.random(seed);
   this.elapsed=0;this.duskAge=0;this.active=true;this.stopping=false;this.mix=1;
   this.viewWidth=0;this.reframeUntil=-1;
@@ -260,6 +261,7 @@ class LakeFireworks {
   this.shots.sort((a,b)=>a.start-b.start);
  }
  finish(){
+  this.releaseProjection();
   this.active=this.stopping=false;this.shots=[];this.jets=[];this.elapsed=0;
   this.mix=this.dim=this.intensity=0;this.lights.length=0;
  }
@@ -677,6 +679,7 @@ class LakeFireworks {
   return out;
  }
  resetSurfaces(){
+  this.releaseProjection();
   this.reedPlate=null;
   this.cloudTiles=[];this.cloudCursor=0;
   this.reservoir=this.fine=this.negative=this.negative32=this.coverage=this.workList=null;
@@ -799,9 +802,9 @@ class LakeFireworks {
  }
  // Moving grains use bilinear energy splats instead of rounding their
  // centres. At high density the same projection resolves half-world-pixels.
- dot(x,y,r,g,b){
+ dot(x,y,r,g,b,transmittance){
   if(x<0||x>=959||y<0||y>=343)return;
-  const pass=this.transmission(x,y);
+  const pass=transmittance??this.transmission(x,y);
   if(!pass)return;
   const N=this.filmScale||1,w=this.filmWidth||960;
   const u=x*N,v=y*N,i=u|0,j=v|0,dx=u-i,dy=v-j;
@@ -825,7 +828,9 @@ class LakeFireworks {
   const high=this.filmScale===2,h=(high?.282:.14)*halo;
   const d=high?.54:.75;
   const core=high?1.51:1;
-  this.dot(x,y,r*core,g*core,b*core);
+  // Only identical coordinates share extinction. The wings retain their own ridge and smoke samples.
+  const pass=this.transmission(x,y);
+  this.dot(x,y,r*core,g*core,b*core,pass);
   this.dot(x-d,y,r*h,g*h,b*h);this.dot(x+d,y,r*h,g*h,b*h);
   this.dot(x,y-d,r*h,g*h,b*h);this.dot(x,y+d,r*h,g*h,b*h);
   if(high&&halo>1.38){
@@ -833,14 +838,14 @@ class LakeFireworks {
    this.dot(x-d,y-d,r*q,g*q,b*q);this.dot(x+d,y+d,r*q,g*q,b*q);
    this.dot(x+d,y-d,r*q,g*q,b*q);this.dot(x-d,y+d,r*q,g*q,b*q);
   }
-  this.deposit(x,y,r,g,b);
+  this.deposit(x,y,r,g,b,pass);
   // A hot head lights the powder in its immediate neighbourhood, even
   // after its core exceeds the dynamic range of the display. Project
   // *incident* linear flux into the existing 3-unit cloud relief.
   const fog=this.incident;
   if(fog&&x>=1.5&&x<958.5&&y>=1.5&&y<343){
    const power=Math.max(r,g,b);
-   const amount=this.transmission(x,y)*.016*halo/(1+power/2810);
+   const amount=pass*.016*halo/(1+power/2810);
    const u=x/3-.5,v=y/3-.5,i=u|0,j=v|0,a=u-i,c=v-j,p=(i+320*j)*3;
    const rr=r*amount,gg=g*amount,bb=b*amount;
    const p0=(1-a)*(1-c),p1=a*(1-c),p2=(1-a)*c,p3=a*c;
@@ -850,9 +855,9 @@ class LakeFireworks {
    fog[p+963]+=rr*p3;fog[p+964]+=gg*p3;fog[p+965]+=bb*p3;
   }
  }
- deposit(x,y,r,g,b){
+ deposit(x,y,r,g,b,transmittance){
   // The image of a distant light is foreshortened towards the far bank.
-  const pass=this.transmission(x,y);if(!pass)return;
+  const pass=transmittance??this.transmission(x,y);if(!pass)return;
   r*=pass;g*=pass;b*=pass;
   const field=this.cloudLight;
   if(field&&x>=0&&x<960&&y>=0&&y<344){
@@ -2767,9 +2772,9 @@ class LakeFireworks {
   this.scatterAir();
   return field;
  }
- illuminate(g,view){
+ illuminate(g,view,computed){
   if(!this.lights.length)return;
-  const normals=this.relief,buf=this.wash.data,F=this.irradiance();
+  const normals=this.relief,buf=this.wash.data,F=computed||this.irradiance();
   const fog=this.incident;
   // Two-way exponential diffusion. Include off-screen energy on both
   // edges, so a change of crop cannot cut a halo into a rectangle.
@@ -2838,46 +2843,167 @@ class LakeFireworks {
   }
   g.restore();
  }
- sky(g,view,world,landscape){
-  this.prepare();this.materials(landscape);
-  const t=this.elapsed,sm=LakeFireworks.ease;
-  // Let the last copper grains clear the horizon before restoring
-  // daylight. Ease the onset so the sky doesn't race the cooling stars.
-  const dawn=sm((t-LakeFireworks.duration+2.98)/2.98);
-  this.dim=sm(this.duskAge/2.07)*(1-dawn*(.37+.63*dawn))*this.mix*(this.reduced?.73:1);
-  this.intensity=this.mix*(1-sm((t-LakeFireworks.duration+1.98)/1.96))*(this.reduced?.66:1);
-  this.lights.length=0;this.view=view;
-  // Camera follow is damped for a second after the viewport changes. Keep
-  // in-flight shots framed through that transition, then re-anchor to land.
-  const width=view.W/view.s;
-  if(this.viewWidth&&Math.abs(width-this.viewWidth)>.01)this.reframeUntil=t+1.65;
-  this.viewWidth=width;
-  if(t<=this.reframeUntil){
-   const center=width/2-view.ox/view.s;
-   for(const sh of this.shots)if(sh.camera!==null)sh.camera=center;
-   for(const cue of this.jets)if(cue.camera!==null)cue.camera=center;
+ // During the overlapping volleys, run the same particle, exposure and
+ // irradiance loops off the UI thread. The lake, smoke, characters and
+ // camera still composite onto the current scene, never a cached movie.
+ releaseProjection(){
+  if(this.projection){
+   for(const slot of this.projection.slots)slot.worker.terminate();
+   this.projection=null;
   }
-  this.film(g.getTransform().a*view.s>.95);
-  this.words.fill(0xff000000);
-  if(this.fine){
-   const a=this.exposed;
-   if(a.r>a.l)for(let i=a.t*1920;i<a.b*1920;i+=1920)this.negative32.fill(0xff000000,i+a.l,i+a.r);
+ }
+ static projectionWorker(){
+  let fx,commands;
+  self.onmessage=({data})=>{
+   if(data.setup){
+    const {seed,reduced,skyline,canopy,coverage,scale}=data.setup;
+    fx=new LakeFireworks(reduced);fx.start(seed);
+    const sites=960*344*scale*scale;
+    fx.skyline=skyline;fx.canopy=canopy;fx.coverage=coverage;
+    fx.filmScale=scale;fx.filmWidth=960*scale;fx.fine=scale===2;
+    fx.radiance=new Float32Array(3*sites);fx.workList=new Uint32Array(sites/32);
+    fx.cloudLight=new Float32Array(81*31*3);fx.skyBounce=new Float32Array(81*31*3);
+    fx.opticalDepth=new Float32Array(160*58*3);
+    // Preserve painter order and the lights present at each cloud.
+    // Never send a shell's star tree through structured clone.
+    fx.halo=(_,x,y,w,h,c,a,k)=>{
+     if(a>=.001)commands.push([0,fx.range,fx.air,x,y,w,h,c,a,k]);
+    };
+    fx.smoke=(_,x,y,r,t,life,spin,c,level,sh,geo)=>{
+     if(t>=.07&&t<life)commands.push([1,fx.range,fx.air,fx.lights.length,x,y,r,t,life,spin,c,level,sh?fx.shots.indexOf(sh):-1,geo]);
+    };
+    fx.fuseMist=(_,sh,geo,t)=>commands.push([2,fx.range,fx.air,fx.lights.length,fx.shots.indexOf(sh),geo,t]);
+    return;
+   }
+   const {at,items,view,cameras,intensity}=data;
+   fx.step(at-fx.elapsed,480);
+   fx.intensity=intensity;
+   for(let i=0;i<fx.jets.length;i++)fx.jets[i].camera=cameras[i];
+   const active=items.map(([i,geo,age,ink,accent])=>({sh:fx.shots[i],geo,age,ink,accent}));
+   // Each slot owns at most one transferable set. Raw radiance and the
+   // coverage mask stay here. Only the finished pixels and light maps move.
+   const buffers=data.buffers||[
+    new Uint32Array(960*344),
+    new Uint32Array(fx.fine?1920*688:0),
+    new Float32Array(256*48*3),
+    new Float32Array(320*116*3),
+    new Float32Array(81*46*9)
+   ];
+   const [low,high,field,incident,flux]=buffers;
+   fx.words=low;fx.negative32=fx.fine?high:low;fx.exposed={};
+   low.fill(0xff000000);high.fill(0xff000000);
+   fx.field=field;fx.incident=incident;fx.flux=flux;
+   field.fill(0);incident.fill(0);fx.cloudLight.fill(0);
+   fx.lights.length=0;fx.x0=960;fx.x1=-1;commands=[];
+   fx.project(null,view,null,active);
+   fx.irradiance();fx.expose(0,960,0);
+   const {lights,refill,x0,x1,exposed,glareLoad,opticalDepth,nearSmoke}=fx;
+   self.postMessage({at,commands,lights,refill,x0,x1,exposed,glareLoad,opticalDepth,nearSmoke,buffers},buffers.map(v=>v.buffer));
+  };
+ }
+ openProjection(){
+  const group=this.projection={slots:[],step:.032,previous:0,last:-1,scale:this.filmScale};
+  const fail=()=>{
+   if(this.projection===group){this.projectionDisabled=true;this.releaseProjection()}
+  };
+  const local=location.protocol==='file:';
+  const url=local?URL.createObjectURL(new Blob(['"use strict";\n',LakeFireworks.toString(),'\nLakeFireworks.projectionWorker();'],{type:'text/javascript'})):
+   new URL('fireworks.js?v=20270102',document.baseURI);
+  try{
+   const cores=navigator.hardwareConcurrency||2,ram=navigator.deviceMemory;
+   const count=cores>=8&&ram>=8?3:cores>=4&&!(ram<=2)?2:1;
+   for(let i=0;i<count;i++){
+    const worker=new Worker(url),slot={worker,busy:false,frame:null,buffers:null};
+    group.slots.push(slot);
+    worker.onmessage=({data})=>{slot.busy=false;slot.frame=data};
+    worker.onmessageerror=fail;
+    worker.onerror=e=>{e.preventDefault();fail()};
+    worker.postMessage({setup:{seed:this.seed,reduced:this.reduced,skyline:this.skyline,canopy:this.canopy,
+     coverage:this.coverage,scale:this.filmScale}});
+   }
+  }finally{if(local)URL.revokeObjectURL(url)}
+  return group;
+ }
+ scheduledFrame(t,view,world){
+  if(this.stopping||t<50.8||t>=61.75||this.mix!==1||this.projectionDisabled||
+     typeof Worker==='undefined'||typeof document==='undefined'||!this.coverage){
+   this.releaseProjection();return null;
   }
-  this.incident.fill(0);this.field.fill(0);this.cloudLight.fill(0);this.x0=960;this.x1=-1;
-  g.save();g.translate(view.ox,view.oy);g.scale(view.s,view.s);
-  this.dusk(g,world);
-  g.globalCompositeOperation='screen';
-  const active=[];
-  // The last embers die continuously before the four-second breath.
-  // One chain of rising sparks burns out, coasts unlit, then breaks in silence.
-  const FX=LakeFireworks;
-  if((t>=FX.quiet&&t<FX.lift)||(t>=FX.reveal-2&&t<FX.reveal)){
-   this.refill.length=0;
-   this.occlude(g);this.pondReceiver(g,world);
-   g.restore();return;
+  let frame=null;
+  try{
+   if(this.projection&&this.projection.scale!==this.filmScale)this.releaseProjection();
+   const group=this.projection||this.openProjection();
+   const {W,ox,oy,s}=view;
+   const key=[W,ox,oy,s,world.amount,world.left,world.width,...(world.base||world).clock.weights].join('/');
+   if(group.key!==undefined&&key!==group.key)group.resume=t+.10;
+   group.key=key;
+   if(t<group.resume){group.last=t;return null}
+   const dt=t-group.previous;
+   if(dt>0&&dt<.12)group.step+=.12*(Math.min(.041,Math.max(.015,dt))-group.step);
+   group.previous=t;
+   let selected=null;
+   for(const slot of group.slots){
+    const frame=slot.frame;
+    if(!frame)continue;
+    if(slot.key!==key||frame.at<=group.last||frame.at<t-.050){
+     slot.buffers=frame.buffers;slot.frame=null;continue;
+    }
+    if(frame.at<=t+.024&&(!selected||frame.at<selected.frame.at))selected=slot;
+   }
+   // After copying the pixels, hand the underlying arrays straight back
+   // to their worker. The display list remains available to the painter.
+   frame=selected?.frame;
+   if(frame){this.loadFrame(frame);selected.buffers=frame.buffers;selected.frame=null}
+   // A slow or stalled worker must not compete with synchronous paint
+   // through the entire volley on a memory- or CPU-constrained device.
+   group.misses=frame?0:(group.misses||0)+1;
+   if(group.misses>14){this.projectionDisabled=true;this.releaseProjection();return null}
+   group.last=Math.max(group.last,frame?frame.at:t);
+   let next=t+group.step;
+   for(const slot of group.slots)if((slot.busy||slot.frame)&&slot.key===key)
+    next=Math.max(next,slot.last+group.step);
+   for(const slot of group.slots){
+    if(slot.busy||slot.frame)continue;
+    const at=Math.min(61.79,next);
+    if(at<=slot.last||at<=group.last||at>t+.125)continue;
+    const items=this.activeShells(at,view,world).map(({sh,geo,age,ink,accent})=>[this.shots.indexOf(sh),geo,age,ink,accent]);
+    const buffers=slot.buffers;
+    slot.key=key;slot.busy=true;slot.last=at;slot.buffers=null;
+    slot.worker.postMessage({at,items,view:{W,ox,oy,s},intensity:this.intensity,
+     cameras:this.jets.map(c=>c.camera??(W/2-ox)/s),buffers},buffers?buffers.map(v=>v.buffer):[]);
+    next+=group.step;
+   }
+   return frame;
+  }catch{
+   this.projectionDisabled=true;this.releaseProjection();return frame;
   }
-  if(t<FX.quiet)this.intensity*=1-sm((t-FX.quiet+.88)/.88);
-  if(t>=FX.lift&&t<FX.reveal)this.intensity*=1-sm((t-FX.reveal+2.32)/.32);
+ }
+ loadFrame(frame){
+  const [low,high,field,incident,flux]=frame.buffers;
+  this.words.set(low);if(this.fine)this.negative32.set(high);
+  this.field.set(field);this.incident.set(incident);
+  if(!this.flux)this.flux=new Float32Array(flux.length);
+  this.flux.set(flux);
+ }
+ applyFrame(g,frame){
+  this.exposed=frame.exposed;this.glareLoad=frame.glareLoad;
+  this.neutralReserve=49*this.glareLoad;
+  this.x0=frame.x0;this.x1=frame.x1;this.nearSmoke=frame.nearSmoke;
+  this.opticalDepth.set(frame.opticalDepth);
+  const lights=this.lights,all=frame.lights;
+  for(const c of frame.commands){
+   this.setPlane(LakeFireworks.plane(c[1]));
+   if(c[0]===0){this.halo(g,c[3],c[4],c[5],c[6],c[7],c[8],c[9]);continue}
+   while(lights.length<c[3])lights.push(all[lights.length]);
+   if(c[0]===1)this.smoke(g,c[4],c[5],c[6],c[7],c[8],c[9],c[10],c[11],this.shots[c[12]],c[13]);
+   else this.fuseMist(g,this.shots[c[4]],c[5],c[6]);
+  }
+  while(lights.length<all.length)lights.push(all[lights.length]);
+  this.refill=frame.refill;
+ }
+
+ activeShells(t,view,world){
+  const FX=LakeFireworks,active=[];
   for(const sh of this.shots){
    if(t>=FX.lift&&sh.at<FX.quiet)continue;
    if(t<sh.start||this.stopping&&sh.start>this.stopTime)continue;
@@ -2890,6 +3016,10 @@ class LakeFireworks {
    const [ink,accent]=FX.spectra(sh,world,geo.x);
    active.push({sh,geo,age,ink,accent});
   }
+  return active;
+ }
+ project(g,view,world,active){
+  const FX=LakeFireworks,sm=FX.ease;
   // A luminous cloud of overlapping shells uses up the shoulder of
   // the response. Reserve a little room on neutral intersections only.
   // Integrate smoothly over flight age, independently of frame rate.
@@ -2943,11 +3073,56 @@ class LakeFireworks {
   // change which shells receive this return. Limit the combined peak.
   const gain=exposure*1.37/(1+.72*power);
   for(const src of fill){src.strength*=gain;this.lights.push(src)}
-  this.illuminate(g,view);this.occlude(g);this.pondReceiver(g,world);
+  return exposure;
+ }
+ sky(g,view,world,landscape){
+  this.prepare();this.materials(landscape);
+  const t=this.elapsed,sm=LakeFireworks.ease;
+  // Let the last copper grains clear the horizon before restoring
+  // daylight. Ease the onset so the sky doesn't race the cooling stars.
+  const dawn=sm((t-LakeFireworks.duration+2.98)/2.98);
+  this.dim=sm(this.duskAge/2.07)*(1-dawn*(.37+.63*dawn))*this.mix*(this.reduced?.73:1);
+  this.intensity=this.mix*(1-sm((t-LakeFireworks.duration+1.98)/1.96))*(this.reduced?.66:1);
+  this.lights.length=0;this.view=view;
+  // Camera follow is damped for a second after the viewport changes. Keep
+  // in-flight shots framed through that transition, then re-anchor to land.
+  const width=view.W/view.s;
+  if(this.viewWidth&&Math.abs(width-this.viewWidth)>.01)this.reframeUntil=t+1.65;
+  this.viewWidth=width;
+  if(t<=this.reframeUntil){
+   const center=width/2-view.ox/view.s;
+   for(const sh of this.shots)if(sh.camera!==null)sh.camera=center;
+   for(const cue of this.jets)if(cue.camera!==null)cue.camera=center;
+  }
+  this.film(g.getTransform().a*view.s>.95);
+  this.words.fill(0xff000000);
+  if(this.fine){
+   const a=this.exposed;
+   if(a.r>a.l)for(let i=a.t*1920;i<a.b*1920;i+=1920)this.negative32.fill(0xff000000,i+a.l,i+a.r);
+  }
+  this.incident.fill(0);this.field.fill(0);this.cloudLight.fill(0);this.x0=960;this.x1=-1;
+  g.save();g.translate(view.ox,view.oy);g.scale(view.s,view.s);
+  this.dusk(g,world);
+  g.globalCompositeOperation='screen';
+  // The last embers die continuously before the four-second breath.
+  // One chain of rising sparks burns out, coasts unlit, then breaks in silence.
+  const FX=LakeFireworks;
+  if((t>=FX.quiet&&t<FX.lift)||(t>=FX.reveal-2&&t<FX.reveal)){
+   this.refill.length=0;
+   this.occlude(g);this.pondReceiver(g,world);
+   g.restore();return;
+  }
+  if(t<FX.quiet)this.intensity*=1-sm((t-FX.quiet+.88)/.88);
+  if(t>=FX.lift&&t<FX.reveal)this.intensity*=1-sm((t-FX.reveal+2.32)/.32);
+  const frame=this.scheduledFrame(t,view,world);
+  let exposure=this.intensity;
+  if(frame)this.applyFrame(g,frame);
+  else exposure=this.project(g,view,world,this.activeShells(t,view,world));
+  this.illuminate(g,view,frame?this.flux:null);this.occlude(g);this.pondReceiver(g,world);
   if(this.x1>=this.x0||this.lights.length||this.dirty){
    this.reflection(view);
    const L=Math.max(0,Math.floor(-view.ox/view.s)-10),R=Math.min(960,Math.ceil((view.W-view.ox)/view.s)+10);
-   this.expose(L,R,-view.oy/view.s-10);
+   if(!frame)this.expose(L,R,-view.oy/view.s-10);
    this.layer.putImageData(this.image,0,0,L,0,R-L,472);
    this.shadePond(this.layer,1);
    this.bloom(g,L,R,exposure);
@@ -3077,4 +3252,5 @@ class LakeFireworks {
   g.save();g.resetTransform();g.drawImage(ctx.canvas,0,this.stripY);g.restore();
  }
 }
-if(typeof module!=='undefined')module.exports=LakeFireworks;else window.LakeFireworks=LakeFireworks;
+if(typeof module!=='undefined')module.exports=LakeFireworks;else if(typeof window!=='undefined')window.LakeFireworks=LakeFireworks;
+else if(typeof self!=='undefined')LakeFireworks.projectionWorker();
